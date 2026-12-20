@@ -114,7 +114,7 @@ def load_steps(path=DEFAULT_SQL):
     def finish():
         sql = "\n".join(buf).strip().rstrip(";").strip()
         body = "\n".join(l for l in sql.splitlines() if not l.strip().startswith("--")).strip()
-        if not re.match(r"(?is)^(SELECT|WITH)\b", body) or ";" in body:
+        if not re.match(r"(?is)^SELECT\b", body) or ";" in body:
             raise AnalyzerError(f"{head[0]}단계는 SELECT 문 하나여야 합니다.")
         steps.append(Step(int(head[0]), head[1], head[2], sql))
 
