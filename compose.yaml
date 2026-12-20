@@ -15,6 +15,9 @@ services:
       - --character-set-server=utf8mb4
       # CURDATE() 가 한국 날짜를 돌려주도록 (미래 날짜 트리거가 이 값을 쓴다)
       - --default-time-zone=+09:00
+      # 인덱스 실험의 100만 건(데이터 약 190MB)이 메모리에 다 올라가도록. 기본 128MB 면 디스크 읽기가 섞여
+      # 인덱스 효과와 구별되지 않는다(bench/results.md).
+      - --innodb-buffer-pool-size=512M
     env_file: .secrets/root.env
     volumes:
       - daa-mysql-data:/var/lib/mysql

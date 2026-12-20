@@ -106,7 +106,8 @@ test('이름의 스크립트 태그는 걷어 내고 저장한다', async () => 
     assert.doesNotMatch(rows[0].name, /<script/i);
 });
 
-test('FK 를 걸자 category_no 에 인덱스가 자동으로 생겼다', async () => {
+test('FK 를 걸자 payment_no 에 인덱스가 자동으로 생겼다', async () => {
+    // (category_no 의 자동 인덱스는 5회 인덱스 단계에서 복합 인덱스로 바뀐다: lesson5-indexes)
     const [idx] = await conn.query('show index from expense');
-    assert.ok(idx.some((i) => i.Key_name === 'fk_expense_category' && i.Column_name === 'category_no'));
+    assert.ok(idx.some((i) => i.Key_name === 'fk_expense_payment' && i.Column_name === 'payment_no'));
 });

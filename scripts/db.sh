@@ -7,6 +7,9 @@
 #       --sample 이면 db/sample/sample.sql(화면·보고서용 표본)도 넣는다.
 #       all 이면 앱 계정 둘(daa_app, daa_reader)의 비밀번호를 .secrets/app.env 의 값으로 맞춘다
 #       (처음이면 무작위로 만든다).
+#
+#   scripts/db.sh bench
+#       인덱스 실험용 DB allowance_bench 를 새로 만들고 100만 건을 넣는다(bench/schema.sql, bench/fill.sql).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -98,7 +101,21 @@ cmd_setup() {
   } | as_root
 }
 
+cmd_bench() {
+  local db=allowance_bench
+  check_name "$db"
+  ensure_server
+  save_public_key
+  {
+    echo "DROP DATABASE IF EXISTS \`$db\`;"
+    echo "CREATE DATABASE \`$db\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
+    echo "USE \`$db\`;"
+    cat bench/schema.sql bench/fill.sql
+  } | as_root
+}
+
 case "${1:-}" in
   setup) shift; cmd_setup "$@" ;;
-  *) die "사용법: scripts/db.sh setup <db> <v1|all> [--sample]" ;;
+  bench) cmd_bench ;;
+  *) die "사용법: scripts/db.sh setup <db> <v1|all> [--sample] | scripts/db.sh bench" ;;
 esac
