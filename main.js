@@ -75,7 +75,7 @@ const dbMessages = {
     1452: '존재하지 않는 카테고리나 결제수단입니다.',      // 외래키: 없는 번호를 가리킴
     1451: '이 항목을 쓰는 지출이 있어 삭제할 수 없습니다.', // 외래키: RESTRICT
     1062: '이미 같은 이름이 있습니다.',                    // UNIQUE
-    1406: '이름이 너무 깁니다(20자 이하).',                // VARCHAR(20) 초과
+    1406: '입력한 글자가 너무 깁니다 (이름 20자, 메모 50자 이하).', // VARCHAR 초과
     1264: '값이 너무 큽니다.'                              // INT 범위 초과
 };
 function dbError(res, err) {
@@ -101,6 +101,10 @@ function clean(text) {
     //   value="…"가 깨지므로, 큰따옴표가 여러 개여도 전부 &quot;로 바꾼다.
     //   결과: 입력칸에는 큰따옴표가 정상적으로 표시되고, 따옴표로 속성을 끼워 넣는 입력도 막힌다.
     return sanitizeHtml(text).replaceAll('"', '&quot;');
+}
+// 카테고리·결제수단 이름은 태그를 하나도 남기지 않는다(메모의 원래 동작은 그대로 둔다).
+function cleanName(text) {
+    return sanitizeHtml(text, { allowedTags: [], allowedAttributes: {} }).replaceAll('"', '&quot;');
 }
 
 // [생성형 AI 활용]
@@ -427,7 +431,7 @@ app.post('/budget/copy', (req, res) => {
     });
 });
 
-// 예산 일괄 저장: 카테고리 한 줄 = 두 문장(그 달 예산 DELETE → 새 값 INSERT).
+// 예산 일괄 저장: 카테고리 한 줄 = 두 문장(그 달 예산 DELETE → 새 값 INSERT). 빈 칸은 DELETE 만.
 //   줄마다 SAVEPOINT 를 찍고, 새 값이 CHECK(금액 > 0)나 INT 범위에 걸리면 그 줄만
 //   ROLLBACK TO SAVEPOINT 로 되돌린다. DELETE 까지 취소되므로 원래 예산이 살아나고,
 //   나머지 줄은 COMMIT 된다. 금액의 크기 검사는 앱이 하지 않고 DB 에 맡긴다.
@@ -440,7 +444,10 @@ app.post('/budget', (req, res) => {
         const skippedIds = [];
         for (let i = 0; i < categories.length; i++) {
             const text = String(req.body['amount_' + categories[i].id] || '').trim();
-            if (text === '') continue;                                   // 빈 칸: 그 카테고리는 그대로
+            if (text === '') {                                           // 빈 칸: 그 달 예산을 지운다
+                lines.push({ id: categories[i].id, amount: null });
+                continue;
+            }
             if (!/^-?\d+$/.test(text)) {                                 // 숫자가 아님: 문장을 만들지 않는다
                 skippedIds.push(categories[i].id);
                 continue;
@@ -456,6 +463,7 @@ app.post('/budget', (req, res) => {
                     if (err) return done(err);
                     conn.query('delete from budget where category_no = ? and month = ?', [line.id, month], function (err) {
                         if (err) return done(err);
+                        if (line.amount === null) { return step(k + 1); }
                         conn.query('insert into budget (category_no, month, amount) values (?, ?, ?)',
                             [line.id, month, line.amount], function (err) {
                             if (err && (err.errno === 3819 || err.errno === 1264)) {
@@ -717,7 +725,7 @@ app.get('/category', (req, res) => {
 
 app.post('/category/add', (req, res) => {
     const kind = readKind(req.body);
-    const name = clean(req.body.name || '').trim();
+    const name = cleanName(req.body.name || '').trim();
     if (kind === null || name === '') { return res.status(400).send(notice('종류와 이름을 확인하세요.')); }
     db.query(`insert into ${kind} (name) values (?)`, [name], function (err, results) {
         if (err) return dbError(res, err);
@@ -728,7 +736,7 @@ app.post('/category/add', (req, res) => {
 app.post('/category/rename', (req, res) => {
     const kind = readKind(req.body);
     const id = Number(req.body.id);
-    const name = clean(req.body.name || '').trim();
+    const name = cleanName(req.body.name || '').trim();
     if (kind === null || name === '') { return res.status(400).send(notice('종류와 이름을 확인하세요.')); }
     db.query(`update ${kind} set name = ? where id = ?`, [name, id], function (err, results) {
         if (err) return dbError(res, err);

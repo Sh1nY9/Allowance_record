@@ -91,11 +91,35 @@ test('잘못된 이름·종류는 400 (500 이 아니다)', async () => {
     assert.match(dup.body, /이미 같은 이름이 있습니다/);
     const long = await h.post(app.url + '/category/add', { kind: 'category', name: '가'.repeat(21) });
     assert.equal(long.status, 400);
-    assert.match(long.body, /이름이 너무 깁니다/);
+    assert.match(long.body, /이름 20자/);
     const empty = await h.post(app.url + '/category/add', { kind: 'category', name: '   ' });
     assert.equal(empty.status, 400);
     const kind = await h.post(app.url + '/category/add', { kind: 'expense', name: '아무거나' });
     assert.equal(kind.status, 400);
+});
+
+test('메모가 50자를 넘으면 400, 안내는 메모 길이를 말한다 (1406)', async () => {
+    const r = await h.post(app.url + '/create', { spent_date: '2026-09-20', amount: '1000', memo: '가'.repeat(51), category_no: '1', payment_no: '1' });
+    assert.equal(r.status, 400);
+    assert.match(r.body, /메모 50자/);
+});
+
+test('입력칸에 길이 제한(maxlength)이 있다: 메모 50, 이름 20', async () => {
+    assert.match((await h.get(app.url + '/create')).body, /name="memo"[^>]*maxlength="50"/);
+    assert.match((await h.get(app.url + '/update/1')).body, /name="memo"[^>]*maxlength="50"/);
+    const { body } = await h.get(app.url + '/category');
+    const names = body.match(/<input[^>]*name="name"[^>]*>/g) || [];
+    assert.ok(names.length > 0);
+    for (const input of names) {
+        assert.match(input, /maxlength="20"/, input);
+    }
+});
+
+test('이름의 태그는 모두 걷어 내고 저장한다 (<b> 같은 서식 태그도)', async () => {
+    const r = await h.post(app.url + '/category/add', { kind: 'category', name: '<b>굵게</b>' });
+    assert.equal(r.status, 302);
+    const [rows] = await conn.query("select name from category where name like '%굵게%'");
+    assert.deepEqual(rows.map((x) => x.name), ['굵게']);
 });
 
 test('이름의 스크립트 태그는 걷어 내고 저장한다', async () => {

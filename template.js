@@ -471,7 +471,7 @@ module.exports = {
             <form action="/create" method="post">
                 <label>날짜<input type="date" name="spent_date"></label>
                 <label>금액(원)<input type="number" name="amount" placeholder="예: 4500"></label>
-                <label>메모<input type="text" name="memo" placeholder="무엇에 썼나요? (선택)"></label>
+                <label>메모<input type="text" name="memo" maxlength="50" placeholder="무엇에 썼나요? (선택)"></label>
                 <label>카테고리<select name="category_no">${makeOptions(categories, null, null)}</select></label>
                 <label>결제수단<select name="payment_no">${makeOptions(payments, null, null)}</select></label>
                 <button type="submit">저장</button>
@@ -485,7 +485,7 @@ module.exports = {
                 <input type="hidden" name="id" value="${expense.id}">
                 <label>날짜<input type="date" name="spent_date" value="${expense.spent_date}"></label>
                 <label>금액(원)<input type="number" name="amount" value="${expense.amount}"></label>
-                <label>메모<input type="text" name="memo" value="${expense.memo ?? ''}"></label>
+                <label>메모<input type="text" name="memo" maxlength="50" value="${expense.memo ?? ''}"></label>
                 <label>카테고리<select name="category_no">${makeOptions(categories, expense.category_no, null)}</select></label>
                 <label>결제수단<select name="payment_no">${makeOptions(payments, expense.payment_no, null)}</select></label>
                 <button type="submit">수정</button>
@@ -816,7 +816,7 @@ module.exports = {
             return `<form action="/category/rename" method="post" class="inline">
                 <input type="hidden" name="kind" value="${kind}">
                 <input type="hidden" name="id" value="${row.id}">
-                <input type="text" name="name" value="${row.name}">
+                <input type="text" name="name" maxlength="20" value="${row.name}">
                 <button type="submit">이름 변경</button>
             </form>`;
         }
@@ -830,7 +830,7 @@ module.exports = {
         function addForm(kind) {
             return `<form action="/category/add" method="post" class="inline">
                 <input type="hidden" name="kind" value="${kind}">
-                <input type="text" name="name" placeholder="새 이름">
+                <input type="text" name="name" maxlength="20" placeholder="새 이름">
                 <button type="submit">추가</button>
             </form>`;
         }

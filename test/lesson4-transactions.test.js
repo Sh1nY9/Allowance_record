@@ -59,6 +59,15 @@ test('일괄 저장: 잘못된 줄만 SAVEPOINT 로 되돌리고 나머지는 �
     assert.deepEqual(await budgets('2026-09-01'), { 1: 12000, 2: 3000, 5: 700 });
 });
 
+test('일괄 저장: 기존 예산이 있는 칸을 비우면 그 예산을 지운다', async () => {
+    await conn.query("insert into budget values (1, '2026-09-01', 10000), (2, '2026-09-01', 3000)");
+    const r = await h.post(app.url + '/budget', {
+        month: '2026-09', amount_1: '', amount_2: '3000', amount_3: '', amount_4: '', amount_5: ''
+    });
+    assert.equal(r.status, 302);
+    assert.deepEqual(await budgets('2026-09-01'), { 2: 3000 });
+});
+
 test('카테고리 합치기: 기타를 식비로, 지출·예산 합계는 그대로', async () => {
     await conn.query("insert into budget values (1, '2026-09-01', 10000), (5, '2026-09-01', 700), (5, '2026-10-01', 300)");
     const r = await h.post(app.url + '/category/merge', { from: '5', to: '1' });
