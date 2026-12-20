@@ -23,7 +23,7 @@ DB-분석-레포트.md (본문 + 부록 A 실행 시간 + 부록 B 원본 표)
 ## 파일
 
 ```
-DAA_Project/
+DAA/
 ├── app.py                 웹 화면 (Flask). API 키 입력란
 ├── analyzer.py            분석기 본체, 명령줄 실행
 ├── make_sample_db.py      가짜 데이터 생성 (mysql/seed.sql, allowance.db)
