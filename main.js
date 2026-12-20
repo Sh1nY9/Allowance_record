@@ -41,6 +41,33 @@ function menu(id) {
     return template.menu(id);
 }
 
+// 안내 한 줄짜리 화면
+function notice(message) {
+    return template.html(menu(null), template.notice(message));
+}
+
+// [업그레이드] DB 오류 처리
+//   원본의 if (err) throw err 는 DB 가 입력을 거부하면(외래키, CHECK, 트리거) 서버를 멈췄다.
+//   DB 가 거부한 이유는 400 과 안내로, 그 밖의 오류는 500 과 일반 문구로 바꾼다(자세한 내용은 서버 로그에만).
+const dbMessages = {
+    3819: '입력값이 허용 범위를 벗어났습니다.',            // CHECK 위반
+    1452: '존재하지 않는 카테고리나 결제수단입니다.',      // 외래키: 없는 번호를 가리킴
+    1451: '이 항목을 쓰는 지출이 있어 삭제할 수 없습니다.', // 외래키: RESTRICT
+    1062: '이미 같은 이름이 있습니다.',                    // UNIQUE
+    1406: '이름이 너무 깁니다(20자 이하).'                 // VARCHAR(20) 초과
+};
+function dbError(res, err) {
+    if (err.sqlState === '45000') {
+        // 트리거가 SIGNAL 로 보낸 메시지
+        return res.status(400).send(notice(err.sqlMessage));
+    }
+    if (dbMessages[err.errno]) {
+        return res.status(400).send(notice(dbMessages[err.errno]));
+    }
+    console.error(err);
+    return res.status(500).send(notice('서버 오류가 발생했습니다.'));
+}
+
 // [생성형 AI 활용]
 function clean(text) {
     // [추가 학습/변경] 7. replaceAll()
@@ -74,16 +101,16 @@ app.get('/', (req, res) => {
     //   같으면 id가 큰(나중에 등록한) 지출이 먼저 온다.
     //   결과: 최근 날짜의 지출이 목록 맨 위에 나타난다.
     db.query(listSql + ' order by e.spent_date desc, e.id desc', function (err, expenses) {
-        if (err) throw err;
+        if (err) return dbError(res, err);
         res.send(template.html(menu(null), template.list(expenses)));
     });
 });
 
 app.get('/create', (req, res) => {
     db.query('SELECT * FROM category', function (err, categories) {
-        if (err) throw err;
+        if (err) return dbError(res, err);
         db.query('SELECT * FROM payment', function (err, payments) {
-            if (err) throw err;
+            if (err) return dbError(res, err);
             res.send(template.html(menu(null), template.create(categories, payments)));
         });
     });
@@ -95,7 +122,7 @@ app.post('/create', (req, res) => {
     db.query(
         'insert into expense (category_no, payment_no, amount, memo, spent_date) values (?, ?, ?, ?, ?)',
         [e.categoryNo, e.paymentNo, e.amount, e.memo, e.spentDate], function (err, results) {
-        if (err) throw err;
+        if (err) return dbError(res, err);
         res.redirect('/');
     });
 });
@@ -103,13 +130,13 @@ app.post('/create', (req, res) => {
 app.get('/update/:id', (req, res) => {
     const id = Number(req.params.id);
     db.query('select * from expense where id=?', [id], function (err, results) {
-        if (err) throw err;
+        if (err) return dbError(res, err);
         if (results.length === 0) { return res.status(404).send('404 Not Found'); }
         const expense = results[0];
         db.query('SELECT * FROM category', function (err, categories) {
-            if (err) throw err;
+            if (err) return dbError(res, err);
             db.query('SELECT * FROM payment', function (err, payments) {
-                if (err) throw err;
+                if (err) return dbError(res, err);
                 res.send(template.html(menu(id), template.update(expense, categories, payments)));
             });
         });
@@ -123,7 +150,7 @@ app.post('/update', (req, res) => {
     db.query(
         'update expense set category_no=?, payment_no=?, amount=?, memo=?, spent_date=? where id=?',
         [e.categoryNo, e.paymentNo, e.amount, e.memo, e.spentDate, id], function (err, results) {
-        if (err) throw err;
+        if (err) return dbError(res, err);
         res.redirect(`/${id}`);
     });
 });
@@ -131,7 +158,7 @@ app.post('/update', (req, res) => {
 app.get('/delete/:id', (req, res) => {
     const id = Number(req.params.id);
     db.query(listSql + ' where e.id = ?', [id], function (err, results) {
-        if (err) throw err;
+        if (err) return dbError(res, err);
         if (results.length === 0) { return res.status(404).send('404 Not Found'); }
         res.send(template.html(menu(id), template.delete(results[0])));
     });
@@ -140,7 +167,7 @@ app.get('/delete/:id', (req, res) => {
 app.post('/delete', (req, res) => {
     const id = Number(req.body.id);
     db.query('delete from expense where id =?', [id], function (err, results) {
-        if (err) throw err;
+        if (err) return dbError(res, err);
         res.redirect('/');
     });
 });
@@ -187,11 +214,11 @@ app.get('/search', (req, res) => {
     }
     sql += ' order by e.spent_date desc, e.id desc';
     db.query(sql, values, function (err, expenses) {
-        if (err) throw err;
+        if (err) return dbError(res, err);
         db.query('SELECT * FROM category', function (err, categories) {
-            if (err) throw err;
+            if (err) return dbError(res, err);
             db.query('SELECT * FROM payment', function (err, payments) {
-                if (err) throw err;
+                if (err) return dbError(res, err);
                 res.send(template.html(menu(null), template.search(categories, payments, expenses, q)));
             });
         });
@@ -246,14 +273,75 @@ app.get('/stats', (req, res) => {
         from expense e
         join payment p on e.payment_no = p.id` + dateWhere + ' group by p.id, p.name order by total desc';
     db.query(categorySql, categoryValues, function (err, byCategory) {
-        if (err) throw err;
+        if (err) return dbError(res, err);
         db.query(paymentSql, dateValues, function (err, byPayment) {
-            if (err) throw err;
+            if (err) return dbError(res, err);
             db.query('SELECT * FROM payment', function (err, payments) {
-                if (err) throw err;
+                if (err) return dbError(res, err);
                 res.send(template.html(menu(null), template.stats(payments, byCategory, byPayment, q)));
             });
         });
+    });
+});
+
+// [업그레이드] 2회 제약 조건: 카테고리·결제수단 관리
+//   지출이 남은 항목을 지우면 외래키(RESTRICT)가 막고(1451), 지출 없는 카테고리를 지우면
+//   그 예산이 외래키(CASCADE)로 함께 지워진다. 표 이름은 아래 두 값에서만 고른다.
+const kinds = ['category', 'payment'];
+function readKind(body) {
+    return kinds.includes(body.kind) ? body.kind : null;
+}
+
+app.get('/category', (req, res) => {
+    const categorySql = `select c.id, c.name,
+            count(e.id) as cnt,
+            (select count(*) from budget b where b.category_no = c.id) as budgets
+        from category c
+        left join expense e on e.category_no = c.id
+        group by c.id, c.name
+        order by c.id`;
+    const paymentSql = `select p.id, p.name, count(e.id) as cnt
+        from payment p
+        left join expense e on e.payment_no = p.id
+        group by p.id, p.name
+        order by p.id`;
+    db.query(categorySql, function (err, categories) {
+        if (err) return dbError(res, err);
+        db.query(paymentSql, function (err, payments) {
+            if (err) return dbError(res, err);
+            res.send(template.html(menu(null), template.category(categories, payments)));
+        });
+    });
+});
+
+app.post('/category/add', (req, res) => {
+    const kind = readKind(req.body);
+    const name = clean(req.body.name || '').trim();
+    if (kind === null || name === '') { return res.status(400).send(notice('종류와 이름을 확인하세요.')); }
+    db.query(`insert into ${kind} (name) values (?)`, [name], function (err, results) {
+        if (err) return dbError(res, err);
+        res.redirect('/category');
+    });
+});
+
+app.post('/category/rename', (req, res) => {
+    const kind = readKind(req.body);
+    const id = Number(req.body.id);
+    const name = clean(req.body.name || '').trim();
+    if (kind === null || name === '') { return res.status(400).send(notice('종류와 이름을 확인하세요.')); }
+    db.query(`update ${kind} set name = ? where id = ?`, [name, id], function (err, results) {
+        if (err) return dbError(res, err);
+        res.redirect('/category');
+    });
+});
+
+app.post('/category/delete', (req, res) => {
+    const kind = readKind(req.body);
+    const id = Number(req.body.id);
+    if (kind === null) { return res.status(400).send(notice('종류를 확인하세요.')); }
+    db.query(`delete from ${kind} where id = ?`, [id], function (err, results) {
+        if (err) return dbError(res, err);
+        res.redirect('/category');
     });
 });
 
@@ -261,7 +349,7 @@ app.get('/:id', (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) { return res.status(404).send('404 Not Found'); }
     db.query(listSql + ' where e.id = ?', [id], function (err, results) {
-        if (err) throw err;
+        if (err) return dbError(res, err);
         if (results.length === 0) { return res.status(404).send('404 Not Found'); }
         res.send(template.html(menu(id), template.read(results[0])));
     });

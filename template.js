@@ -335,6 +335,24 @@ module.exports = {
                         color: #991b1b;
                         margin-bottom: 18px;
                     }
+                    .inline {
+                        display: flex;
+                        gap: 6px;
+                        align-items: center;
+                        margin: 0;
+                    }
+                    .inline input[type=text], .inline input[type=number], .inline select {
+                        margin-top: 0;
+                        padding: 6px 10px;
+                        max-width: 180px;
+                    }
+                    .inline button {
+                        padding: 6px 14px;
+                        font-size: 14px;
+                    }
+                    .muted {
+                        color: var(--muted);
+                    }
                     @media (max-width: 760px) {
                         .wrap {
                             margin: 16px auto;
@@ -389,6 +407,7 @@ module.exports = {
         result += '<a href="/create">지출 등록</a>';
         result += '<a href="/search">조건별 조회</a>';
         result += '<a href="/stats">소비 통계</a>';
+        result += '<a href="/category">카테고리 관리</a>';
         if (id) {
             result += '<hr>';
             result += `<a href="/update/${id}">이 지출 수정</a>`;
@@ -525,6 +544,69 @@ module.exports = {
                 <tr><th>결제수단</th><th class="num">횟수</th><th class="num">합계</th></tr>
                 ${paymentRows}
             </table></div>
+        `;
+    },
+    notice(message) {
+        return `<p class="notice">${message}</p>`;
+    },
+    // [업그레이드] 2회: 카테고리·결제수단 관리
+    category(categories, payments) {
+        function renameForm(kind, row) {
+            return `<form action="/category/rename" method="post" class="inline">
+                <input type="hidden" name="kind" value="${kind}">
+                <input type="hidden" name="id" value="${row.id}">
+                <input type="text" name="name" value="${row.name}">
+                <button type="submit">이름 변경</button>
+            </form>`;
+        }
+        function deleteForm(kind, row) {
+            return `<form action="/category/delete" method="post" class="inline">
+                <input type="hidden" name="kind" value="${kind}">
+                <input type="hidden" name="id" value="${row.id}">
+                <button type="submit" class="danger">삭제</button>
+            </form>`;
+        }
+        function addForm(kind) {
+            return `<form action="/category/add" method="post" class="inline">
+                <input type="hidden" name="kind" value="${kind}">
+                <input type="text" name="name" placeholder="새 이름">
+                <button type="submit">추가</button>
+            </form>`;
+        }
+        let categoryRows = '';
+        for (let i = 0; i < categories.length; i++) {
+            const c = categories[i];
+            categoryRows += `<tr>
+                <td>${renameForm('category', c)}</td>
+                <td class="num">${c.cnt}건</td>
+                <td class="num">${c.budgets}개</td>
+                <td>${deleteForm('category', c)}</td>
+            </tr>`;
+        }
+        let paymentRows = '';
+        for (let i = 0; i < payments.length; i++) {
+            const p = payments[i];
+            paymentRows += `<tr>
+                <td>${renameForm('payment', p)}</td>
+                <td class="num">${p.cnt}건</td>
+                <td>${deleteForm('payment', p)}</td>
+            </tr>`;
+        }
+        return `
+            <h2>카테고리 관리</h2>
+            <p class="muted">지출이 있는 항목은 삭제할 수 없습니다(외래키 RESTRICT). 지출이 없는 카테고리를 삭제하면 그 예산도 함께 지워집니다(외래키 CASCADE).</p>
+            <h3>카테고리</h3>
+            <div class="table-wrap"><table>
+                <tr><th>이름</th><th class="num">지출</th><th class="num">예산</th><th></th></tr>
+                ${categoryRows}
+            </table></div>
+            ${addForm('category')}
+            <h3>결제수단</h3>
+            <div class="table-wrap"><table>
+                <tr><th>이름</th><th class="num">지출</th><th></th></tr>
+                ${paymentRows}
+            </table></div>
+            ${addForm('payment')}
         `;
     }
 };
