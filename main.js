@@ -4,7 +4,11 @@ const port = process.env.PORT || 3000;
 const template = require('./template');
 const sanitizeHtml = require('sanitize-html');
 const mysql      = require('mysql2');
-const db = mysql.createConnection({
+// [업그레이드] 연결 풀 (발표 「더 해 보고 싶은 것」: 오래 쉬어도 끊기지 않도록)
+//   createConnection 은 연결 하나를 계속 쓰므로 DB 가 그 연결을 끊으면 다음 쿼리에서 서버가 멈췄다.
+//   createPool 은 연결 몇 개를 두고 빌려 쓰며, 끊긴 연결은 버리고 새로 만든다. query 쓰는 법은 같다.
+const db = mysql.createPool({
+  connectionLimit : 5,
   // 접속 정보는 환경 변수로 받는다(원본은 배포용 DB 주소가 여기에 적혀 있었다). 기본값은 이 컴퓨터의 MySQL.
   host     : process.env.DB_HOST || '127.0.0.1',
   user     : process.env.DB_USER,
@@ -18,7 +22,6 @@ const db = mysql.createConnection({
   dateStrings : true,
   ssl : process.env.DB_SSL === '1' ? { rejectUnauthorized: false } : undefined
 });
-db.connect();
 
 app.use(express.urlencoded({ extended: true }));
 

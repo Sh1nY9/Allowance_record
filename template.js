@@ -4,6 +4,11 @@
 //   화면에서 반복되어 함수로 묶었고, 수업의 문자열 이어 붙이기와 같은 방식이다.
 //   결과: id가 선택값과 같은 항목에 selected가 붙어, 수정 화면을 열면 기존 값이 미리 선택된다.
 //   makeList는 결과가 없으면 안내 문장을 보여 준다.
+// [업그레이드] 천 단위 쉼표 (발표 「더 해 보고 싶은 것」)
+//   금액을 보여 주는 곳은 모두 이 함수를 거친다. 41100 → 41,100원
+function won(amount) {
+    return Number(amount).toLocaleString('ko-KR') + '원';
+}
 function makeOptions(rows, selected, emptyText) {
     let result = '';
     if (emptyText) {
@@ -37,7 +42,7 @@ function makeList(expenses) {
                 <td><a href="/${expenses[i].id}">${expenses[i].spent_date}</a></td>
                 <td><span class="badge">${expenses[i].category}</span></td>
                 <td><span class="badge pay">${expenses[i].payment}</span></td>
-                <td class="num">${expenses[i].amount}원</td>
+                <td class="num">${won(expenses[i].amount)}</td>
                 <td>${expenses[i].memo ?? ''}</td>
             </tr>
         `;
@@ -428,7 +433,7 @@ module.exports = {
     delete(expense) {
         return `
             <h2>지출 삭제</h2>
-            <p class="notice">${expense.spent_date} ${expense.category} ${expense.amount}원 지출을 삭제하시겠습니까? 삭제하면 되돌릴 수 없습니다.</p>
+            <p class="notice">${expense.spent_date} ${expense.category} ${won(expense.amount)} 지출을 삭제하시겠습니까? 삭제하면 되돌릴 수 없습니다.</p>
             <form action="/delete" method="post">
                 <input type="hidden" name="id" value="${expense.id}">
                 <button type="submit" class="danger">삭제</button>
@@ -441,7 +446,7 @@ module.exports = {
             <div class="detail">
                 <p><span>카테고리</span><span class="badge">${expense.category}</span></p>
                 <p><span>결제수단</span><span class="badge pay">${expense.payment}</span></p>
-                <p><span>금액</span><strong>${expense.amount}원</strong></p>
+                <p><span>금액</span><strong>${won(expense.amount)}</strong></p>
                 <p><span>메모</span>${expense.memo ?? ''}</p>
             </div>
         `;
@@ -479,8 +484,8 @@ module.exports = {
             categoryRows += `<tr>
                 <td><span class="badge">${byCategory[i].name}</span></td>
                 <td class="num">${byCategory[i].cnt}회</td>
-                <td class="num">${byCategory[i].total}원</td>
-                <td class="num">${byCategory[i].average}원</td>
+                <td class="num">${won(byCategory[i].total)}</td>
+                <td class="num">${won(byCategory[i].average)}</td>
                 <td class="bar-cell"><div class="bar" style="width: ${rate}%"></div></td>
             </tr>`;
         }
@@ -492,7 +497,7 @@ module.exports = {
             paymentRows += `<tr>
                 <td><span class="badge pay">${byPayment[i].name}</span></td>
                 <td class="num">${byPayment[i].cnt}회</td>
-                <td class="num">${byPayment[i].total}원</td>
+                <td class="num">${won(byPayment[i].total)}</td>
             </tr>`;
         }
         return `
@@ -506,7 +511,7 @@ module.exports = {
                 <button type="submit">조회</button>
             </form>
             <div class="cards">
-                <div class="card"><span>총 지출 (기간 기준)</span><strong>${totalAmount}원</strong></div>
+                <div class="card"><span>총 지출 (기간 기준)</span><strong>${won(totalAmount)}</strong></div>
                 <div class="card"><span>지출 횟수</span><strong>${totalCount}회</strong></div>
                 <div class="card"><span>가장 많이 쓴 결제수단</span><strong>${topPayment}</strong></div>
             </div>

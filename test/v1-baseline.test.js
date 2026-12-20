@@ -1,4 +1,5 @@
 // 기준선: 수행평가 판(v1)이 발표 때 화면과 같은 수치를 내는가, 원본 기능이 그대로 도는가.
+// (금액 표기는 업그레이드의 천 단위 쉼표를 따른다. 숫자 자체는 발표 화면 그대로.)
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const h = require('./helpers');
@@ -19,32 +20,32 @@ after(async () => {
 test('소비 통계 카드가 발표 수치와 같다', async () => {
     const r = await h.get(app.url + '/stats');
     assert.equal(r.status, 200);
-    assert.equal(h.card(r.body, '총 지출 (기간 기준)'), '41100원');
+    assert.equal(h.card(r.body, '총 지출 (기간 기준)'), '41,100원');
     assert.equal(h.card(r.body, '지출 횟수'), '10회');
     assert.equal(h.card(r.body, '가장 많이 쓴 결제수단'), '간편결제');
 });
 
 test('결제수단별 표가 발표 수치와 같다', async () => {
     const { body } = await h.get(app.url + '/stats');
-    assert.ok(h.hasRow(body, ['간편결제', '3회', '20700원']));
-    assert.ok(h.hasRow(body, ['체크카드', '4회', '13400원']));
-    assert.ok(h.hasRow(body, ['현금', '3회', '7000원']));
+    assert.ok(h.hasRow(body, ['간편결제', '3회', '20,700원']));
+    assert.ok(h.hasRow(body, ['체크카드', '4회', '13,400원']));
+    assert.ok(h.hasRow(body, ['현금', '3회', '7,000원']));
 });
 
 test('카테고리별 표가 발표 수치와 같다', async () => {
     const { body } = await h.get(app.url + '/stats');
-    assert.ok(h.hasRow(body, ['취미·여가', '2회', '17500원', '8750원']));
-    assert.ok(h.hasRow(body, ['식비', '4회', '17200원', '4300원']));
-    assert.ok(h.hasRow(body, ['교통', '2회', '2900원', '1450원']));
-    assert.ok(h.hasRow(body, ['기타', '1회', '2000원', '2000원']));
-    assert.ok(h.hasRow(body, ['문구·학용품', '1회', '1500원', '1500원']));
+    assert.ok(h.hasRow(body, ['취미·여가', '2회', '17,500원', '8,750원']));
+    assert.ok(h.hasRow(body, ['식비', '4회', '17,200원', '4,300원']));
+    assert.ok(h.hasRow(body, ['교통', '2회', '2,900원', '1,450원']));
+    assert.ok(h.hasRow(body, ['기타', '1회', '2,000원', '2,000원']));
+    assert.ok(h.hasRow(body, ['문구·학용품', '1회', '1,500원', '1,500원']));
 });
 
 test('목록은 최근 날짜가 먼저, 같은 날은 나중 등록이 먼저', async () => {
     const { status, body } = await h.get(app.url + '/');
     assert.equal(status, 200);
     const data = h.rows(body).slice(1);
-    assert.deepEqual(data[0], ['2026-09-15', '식비', '현금', '3500원', '점심 우동']);
+    assert.deepEqual(data[0], ['2026-09-15', '식비', '현금', '3,500원', '점심 우동']);
     const bus = data.findIndex((r) => r[4] === '버스 하교');
     const tteok = data.findIndex((r) => r[4] === '저녁 떡볶이');
     assert.ok(bus >= 0 && tteok >= 0 && bus < tteok);
@@ -71,7 +72,7 @@ test('등록 → 수정 → 삭제', async () => {
     const updated = await h.post(app.url + '/update', { ...fields, id: String(row.id), amount: '3500' });
     assert.equal(updated.status, 302);
     assert.equal(updated.location, `/${row.id}`);
-    assert.match((await h.get(app.url + `/${row.id}`)).body, /3500원/);
+    assert.match((await h.get(app.url + `/${row.id}`)).body, /3,500원/);
 
     const deleted = await h.post(app.url + '/delete', { id: String(row.id) });
     assert.equal(deleted.status, 302);
