@@ -123,7 +123,7 @@ async function post(url, fields) {
 // HTML 표의 행들을 [칸 글자, ...] 배열로. 태그를 걷고 앞뒤 공백을 지운다.
 function rows(html) {
     const result = [];
-    const trs = html.split(/<tr[\s>]/).slice(1);
+    const trs = html.split(/<tr\b[^>]*>/).slice(1);
     for (const tr of trs) {
         const body = tr.split('</tr>')[0];
         const cells = body.split(/<\/t[dh]>/).slice(0, -1)

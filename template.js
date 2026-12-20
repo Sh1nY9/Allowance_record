@@ -350,6 +350,15 @@ module.exports = {
                         padding: 6px 14px;
                         font-size: 14px;
                     }
+                    tr.over td {
+                        background: #fef2f2;
+                    }
+                    tr.over td.num {
+                        color: var(--danger);
+                    }
+                    .bar.over {
+                        background: var(--danger);
+                    }
                     .muted {
                         color: var(--muted);
                     }
@@ -407,6 +416,8 @@ module.exports = {
         result += '<a href="/create">지출 등록</a>';
         result += '<a href="/search">조건별 조회</a>';
         result += '<a href="/stats">소비 통계</a>';
+        result += '<a href="/monthly">월별 통계</a>';
+        result += '<a href="/budget">예산</a>';
         result += '<a href="/category">카테고리 관리</a>';
         if (id) {
             result += '<hr>';
@@ -544,6 +555,106 @@ module.exports = {
                 <tr><th>결제수단</th><th class="num">횟수</th><th class="num">합계</th></tr>
                 ${paymentRows}
             </table></div>
+        `;
+    },
+    // [업그레이드] 월별 통계
+    monthly(months, cells) {
+        if (months.length === 0) {
+            return '<h2>월별 통계</h2><p class="empty">지출이 없습니다.</p>';
+        }
+        let max = 0;
+        for (let i = 0; i < months.length; i++) {
+            max = Math.max(max, Number(months[i].total));
+        }
+        let monthRows = '';
+        for (let i = 0; i < months.length; i++) {
+            const rate = max > 0 ? Number(months[i].total) / max * 100 : 0;
+            monthRows += `<tr>
+                <td>${months[i].month.slice(0, 7)}</td>
+                <td class="num">${months[i].cnt}회</td>
+                <td class="num">${won(months[i].total)}</td>
+                <td class="num">${won(months[i].average)}</td>
+                <td class="bar-cell"><div class="bar" style="width: ${rate}%"></div></td>
+            </tr>`;
+        }
+        // 월 × 카테고리: cells 는 (달, 카테고리) 한 칸이 한 행이다. 달마다 한 줄로 모은다.
+        let header = '<th>달</th>';
+        const categoryNames = [];
+        for (let i = 0; i < cells.length && cells[i].month === cells[0].month; i++) {
+            categoryNames.push(cells[i].category);
+            header += `<th class="num">${cells[i].category}</th>`;
+        }
+        let gridRows = '';
+        for (let i = 0; i < cells.length; i += categoryNames.length) {
+            gridRows += `<tr><td>${cells[i].month.slice(0, 7)}</td>`;
+            for (let j = 0; j < categoryNames.length; j++) {
+                gridRows += `<td class="num">${won(cells[i + j].total)}</td>`;
+            }
+            gridRows += '</tr>';
+        }
+        return `
+            <h2>월별 통계</h2>
+            <div class="table-wrap"><table>
+                <tr><th>달</th><th class="num">횟수</th><th class="num">합계</th><th class="num">평균</th><th></th></tr>
+                ${monthRows}
+            </table></div>
+            <h3>달 × 카테고리</h3>
+            <div class="table-wrap"><table>
+                <tr>${header}</tr>
+                ${gridRows}
+            </table></div>
+        `;
+    },
+    // [업그레이드] 예산 설정. skipped 는 저장하지 못한 카테고리 이름들(4회 SAVEPOINT)
+    budget(month, categories, status, skipped) {
+        const ym = month.slice(0, 7);
+        let inputRows = '';
+        for (let i = 0; i < categories.length; i++) {
+            const c = categories[i];
+            inputRows += `<tr>
+                <td><span class="badge">${c.name}</span></td>
+                <td><input type="number" name="amount_${c.id}" value="${c.amount ?? ''}" placeholder="예산 없음"></td>
+            </tr>`;
+        }
+        let statusRows = '';
+        for (let i = 0; i < status.length; i++) {
+            const b = status[i];
+            const over = Number(b.is_over) === 1;
+            statusRows += `<tr${over ? ' class="over"' : ''}>
+                <td><span class="badge">${b.category}</span></td>
+                <td class="num">${won(b.budget)}</td>
+                <td class="num">${won(b.spent)}</td>
+                <td class="num">${won(b.remaining)}</td>
+                <td class="num">${Number(b.rate)}%</td>
+                <td class="bar-cell"><div class="bar${over ? ' over' : ''}" style="width: ${Math.min(Number(b.rate), 100)}%"></div></td>
+            </tr>`;
+        }
+        if (status.length === 0) {
+            statusRows = '<tr><td colspan="6" class="empty">이 달에 정한 예산이 없습니다.</td></tr>';
+        }
+        const skippedNotice = skipped.length > 0
+            ? `<p class="notice">저장하지 않은 줄: ${skipped.join(', ')}</p>` : '';
+        return `
+            <h2>예산</h2>
+            ${skippedNotice}
+            <form action="/budget" method="get" class="inline">
+                <input type="month" name="month" value="${ym}">
+                <button type="submit">보기</button>
+            </form>
+            <h3>${ym} 예산 대비 지출</h3>
+            <div class="table-wrap"><table>
+                <tr><th>카테고리</th><th class="num">예산</th><th class="num">지출</th><th class="num">남은 금액</th><th class="num">사용률</th><th></th></tr>
+                ${statusRows}
+            </table></div>
+            <h3>${ym} 예산 정하기</h3>
+            <form action="/budget" method="post">
+                <input type="hidden" name="month" value="${ym}">
+                <div class="table-wrap"><table>
+                    <tr><th>카테고리</th><th>예산(원)</th></tr>
+                    ${inputRows}
+                </table></div>
+                <p><button type="submit">저장</button></p>
+            </form>
         `;
     },
     notice(message) {

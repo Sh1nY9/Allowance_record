@@ -284,6 +284,76 @@ app.get('/stats', (req, res) => {
     });
 });
 
+// [업그레이드] 달 고르기
+//   'YYYY-MM' 이면 그 달 1일('YYYY-MM-01')을, 아니면 null 을 돌려준다.
+function readMonth(text) {
+    const m = String(text || '').match(/^(\d{4})-(0[1-9]|1[0-2])$/);
+    return m ? `${m[1]}-${m[2]}-01` : null;
+}
+// 고른 달이 없거나 잘못됐으면 지출이 있는 마지막 달, 지출이 없으면 이번 달.
+function pickMonth(pool, text, done) {
+    const month = readMonth(text);
+    if (month !== null) { return done(null, month); }
+    pool.query("select date_format(coalesce(max(spent_date), curdate()), '%Y-%m-01') as month from expense",
+        function (err, rows) {
+            if (err) return done(err);
+            done(null, rows[0].month);
+        });
+}
+
+// [업그레이드] 월별 통계 (발표 「더 해 보고 싶은 것」)
+//   위 표는 뷰 v_monthly, 아래 월 × 카테고리 표는 뷰 v_category_month(CROSS JOIN + LEFT JOIN)를 읽는다.
+app.get('/monthly', (req, res) => {
+    db.query('select month, cnt, total, average from v_monthly order by month desc', function (err, months) {
+        if (err) return dbError(res, err);
+        db.query('select month, category_no, category, total from v_category_month order by month desc, category_no',
+            function (err, cells) {
+                if (err) return dbError(res, err);
+                res.send(template.html(menu(null), template.monthly(months, cells)));
+            });
+    });
+});
+
+// [업그레이드] 예산 설정 (발표 「더 해 보고 싶은 것」)
+//   입력칸은 카테고리마다 하나, 아래 표는 뷰 v_budget_status 에서 예산 대비 지출을 읽는다.
+app.get('/budget', (req, res) => {
+    pickMonth(db, req.query.month, function (err, month) {
+        if (err) return dbError(res, err);
+        const formSql = `select c.id, c.name, b.amount
+            from category c
+            left join budget b on b.category_no = c.id and b.month = ?
+            order by c.id`;
+        db.query(formSql, [month], function (err, categories) {
+            if (err) return dbError(res, err);
+            db.query(`select category, budget, spent, remaining, rate, is_over
+                from v_budget_status where month = ? order by rate desc`, [month], function (err, status) {
+                if (err) return dbError(res, err);
+                res.send(template.html(menu(null), template.budget(month, categories, status, [])));
+            });
+        });
+    });
+});
+
+app.post('/budget', (req, res) => {
+    const month = readMonth(req.body.month);
+    if (month === null) { return res.status(400).send(notice('달을 확인하세요.')); }
+    db.query('select id from category', function (err, categories) {
+        if (err) return dbError(res, err);
+        const values = [];
+        for (let i = 0; i < categories.length; i++) {
+            const text = String(req.body['amount_' + categories[i].id] || '').trim();
+            if (text === '') continue;
+            values.push([categories[i].id, month, Number(text)]);
+        }
+        if (values.length === 0) { return res.redirect('/budget?month=' + month.slice(0, 7)); }
+        db.query('insert into budget (category_no, month, amount) values ? as new on duplicate key update amount = new.amount',
+            [values], function (err, results) {
+            if (err) return dbError(res, err);
+            res.redirect('/budget?month=' + month.slice(0, 7));
+        });
+    });
+});
+
 // [업그레이드] 2회 제약 조건: 카테고리·결제수단 관리
 //   지출이 남은 항목을 지우면 외래키(RESTRICT)가 막고(1451), 지출 없는 카테고리를 지우면
 //   그 예산이 외래키(CASCADE)로 함께 지워진다. 표 이름은 아래 두 값에서만 고른다.
