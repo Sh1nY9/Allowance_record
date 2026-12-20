@@ -1,4 +1,4 @@
-// 6회 사용자와 권한 + 5회 데이터 사전(/schema)
+// 6회 사용자와 권한
 //   권한은 관리자 화면이 아니라 각 계정으로 새로 접속해서 확인한다.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -55,33 +55,24 @@ test('앱 계정: 데이터는 바꿀 수 있지만 표 구조(DDL)는 못 바�
     }
 });
 
-test('DB 구조 화면: 표·뷰·제약·인덱스·CREATE TABLE·권한이 보인다', async () => {
-    const r = await h.get(app.url + '/schema');
-    assert.equal(r.status, 200);
-    for (const word of ['expense', 'v_budget_status', 'fk_budget_category', 'CASCADE', 'RESTRICT',
-        'chk_expense_amount', 'uq_category_name', 'PRIMARY', 'fk_expense_category', 'CREATE TABLE `budget`']) {
-        assert.ok(r.body.includes(word), word);
-    }
+test('DB 구조 화면은 없다: 메뉴에 없고 /schema 는 404', async () => {
+    const { body } = await h.get(app.url + '/');
+    assert.doesNotMatch(body, /href="\/schema"/);
+    assert.equal((await h.get(app.url + '/schema')).status, 404);
 });
 
-test('DB 구조 화면은 읽기 계정으로 읽는다', async () => {
-    const { body } = await h.get(app.url + '/schema');
-    assert.match(body, /GRANT SELECT, SHOW VIEW ON `allowance_t_l6`\.\* TO `daa_reader`@`127\.0\.0\.1`/);
-    assert.doesNotMatch(body, /daa_app/);
-});
-
-test('DB 구조 화면의 권한은 이 DB 와 전역(*.*) 줄만 (다른 DB 의 권한은 보이지 않는다)', async () => {
-    const root = await h.rootConn(DB);
-    const other = 'allowance_t_zz_other';
+test('분석 화면(통계의 주별·월별·요일별, 자동 분석)은 읽기 계정으로 읽는다', async () => {
+    // 읽기 계정의 비밀번호만 틀리게 띄우면, 읽기 계정을 쓰는 화면만 실패한다.
+    const broken = await h.startApp(DB, 3111, { env: { READER_PASSWORD: 'wrong-password' } });
     try {
-        await root.query(`GRANT SELECT ON \`${other}\`.* TO 'daa_reader'@'127.0.0.1'`);
-        const { body } = await h.get(app.url + '/schema');
-        assert.ok(!body.includes(other), '다른 DB 의 권한이 보인다');
-        assert.match(body, /GRANT USAGE ON \*\.\* TO `daa_reader`@`127\.0\.0\.1`/);
-        assert.match(body, /GRANT SELECT, SHOW VIEW ON `allowance_t_l6`\.\*/);
+        for (const path of ['/stats?view=week', '/stats?view=month', '/stats?view=weekday', '/insights']) {
+            assert.equal((await h.get(broken.url + path)).status, 500, path);
+        }
+        for (const path of ['/', '/stats', '/budget', '/category']) {
+            assert.equal((await h.get(broken.url + path)).status, 200, path);
+        }
     } finally {
-        await root.query(`REVOKE SELECT ON \`${other}\`.* FROM 'daa_reader'@'127.0.0.1'`);
-        await root.end();
+        await broken.stop();
     }
 });
 

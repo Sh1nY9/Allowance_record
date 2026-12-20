@@ -103,7 +103,8 @@ test('잘못된 달도 200', async () => {
 
 test('지출이 하나도 없어도 모든 화면이 200', async () => {
     await conn.query('delete from expense');
-    for (const path of ['/', '/stats', '/monthly', '/budget', '/insights', '/search', '/category']) {
+    for (const path of ['/', '/stats', '/stats?view=week', '/stats?view=month', '/stats?view=weekday',
+        '/budget', '/insights', '/search', '/category']) {
         const r = await h.get(app.url + path);
         assert.equal(r.status, 200, path);
         assert.doesNotMatch(r.body, /NaN|undefined/, path);

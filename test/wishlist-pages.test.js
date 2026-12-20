@@ -1,4 +1,4 @@
-// 발표 「더 해 보고 싶은 것」: 월별 통계, 예산 설정
+// 발표 「더 해 보고 싶은 것」: 예산 설정 (월별 통계는 stats-tabs)
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const h = require('./helpers');
@@ -14,18 +14,6 @@ before(async () => {
 
 after(async () => {
     if (app) await app.stop();
-});
-
-test('월별 통계: 9월 10회 41,100원 평균 4,110원', async () => {
-    const r = await h.get(app.url + '/monthly');
-    assert.equal(r.status, 200);
-    assert.ok(h.hasRow(r.body, ['2026-09', '10회', '41,100원', '4,110원']));
-});
-
-test('월 × 카테고리 표: 9월 줄에 카테고리 순서대로 합계', async () => {
-    const { body } = await h.get(app.url + '/monthly');
-    assert.ok(h.hasRow(body, ['달', '식비', '교통', '문구·학용품', '취미·여가', '기타']));
-    assert.ok(h.hasRow(body, ['2026-09', '17,200원', '2,900원', '1,500원', '17,500원', '2,000원']));
 });
 
 test('예산 화면: 카테고리마다 입력칸', async () => {
@@ -48,7 +36,7 @@ test('예산을 저장하면 예산 대비 지출이 보이고 초과한 줄이 
 });
 
 test('잘못된 달은 500 이 아니라 기본 달로 보여 준다', async () => {
-    for (const path of ['/monthly?month=abc', '/budget?month=2026-13', '/budget?month=', '/budget?month=abc', '/budget']) {
+    for (const path of ['/budget?month=2026-13', '/budget?month=', '/budget?month=abc', '/budget']) {
         const r = await h.get(app.url + path);
         assert.equal(r.status, 200, path);
     }

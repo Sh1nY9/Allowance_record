@@ -75,7 +75,7 @@ async function startApp(db, port, opts = {}) {
         const r = rootCreds();
         creds = { DB_USER: r.user, DB_PASSWORD: r.password, READER_USER: r.user, READER_PASSWORD: r.password };
     }
-    const env = { ...process.env, ...creds, DB_NAME: db, PORT: String(port), DB_PUBLIC_KEY_FILE: PUBLIC_KEY_FILE };
+    const env = { ...process.env, ...creds, DB_NAME: db, PORT: String(port), DB_PUBLIC_KEY_FILE: PUBLIC_KEY_FILE, ...opts.env };
     const child = spawn(process.execPath, ['main.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let log = '';
     child.stdout.on('data', (d) => { log += d; });

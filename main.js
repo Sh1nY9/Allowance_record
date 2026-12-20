@@ -30,7 +30,7 @@ const db = mysql.createPool({
 });
 
 // [업그레이드] 6회 최소 권한: 읽기 전용 계정(daa_reader)의 풀
-//   분석 화면(/monthly, /insights, /schema)은 이 풀로만 질의한다. 코드에 실수가 있어도
+//   분석 화면(소비 통계의 주별·월별·요일별, /insights)은 이 풀로만 질의한다. 코드에 실수가 있어도
 //   이 화면들은 데이터를 바꿀 수 없다(바꾸려 하면 DB 가 1142 로 거부한다).
 const reader = mysql.createPool({
   connectionLimit : 3,
@@ -255,9 +255,30 @@ app.get('/search', (req, res) => {
     });
 });
 
+// [업그레이드] 소비 통계의 탭: 분류별(원래 화면) · 주별 · 월별 · 요일별
+//   주별·월별·요일별은 DB 의 뷰(v_weekly, v_monthly + v_category_month, v_weekday)를 읽기 계정으로 읽는다.
+const statsViews = {
+    week: [['select week_start, week_start + interval 6 day as week_end, cnt, total, average from v_weekly order by week_start desc']],
+    month: [['select month, cnt, total, average from v_monthly order by month desc'],
+        ['select month, category_no, category, total from v_category_month order by month desc, category_no']],
+    weekday: [['select no, name, cnt, total, average from v_weekday order by no']]
+};
+const statsTemplates = { week: 'statsWeek', month: 'statsMonth', weekday: 'statsWeekday' };
+
+app.get('/stats', (req, res) => {
+    const view = req.query.view;
+    if (Object.hasOwn(statsViews, view)) {
+        return runAll(reader, statsViews[view], function (err, results) {
+            if (err) return dbError(res, err);
+            res.send(template.html(menu(null), template[statsTemplates[view]](...results)));
+        });
+    }
+    statsByCategory(req, res);
+});
+
 // [생성형 AI 활용]
 // 소비 통계 (기능 5)
-app.get('/stats', (req, res) => {
+function statsByCategory(req, res) {
     const q = {
         start : clean(req.query.start || ''),
         end : clean(req.query.end || ''),
@@ -316,7 +337,7 @@ app.get('/stats', (req, res) => {
             });
         });
     });
-});
+}
 
 // [업그레이드] 달 고르기
 //   'YYYY-MM' 이면 그 달 1일('YYYY-MM-01')을, 아니면 null 을 돌려준다.
@@ -334,19 +355,6 @@ function pickMonth(pool, text, done) {
             done(null, rows[0].month);
         });
 }
-
-// [업그레이드] 월별 통계 (발표 「더 해 보고 싶은 것」)
-//   위 표는 뷰 v_monthly, 아래 월 × 카테고리 표는 뷰 v_category_month(CROSS JOIN + LEFT JOIN)를 읽는다.
-app.get('/monthly', (req, res) => {
-    reader.query('select month, cnt, total, average from v_monthly order by month desc', function (err, months) {
-        if (err) return dbError(res, err);
-        reader.query('select month, category_no, category, total from v_category_month order by month desc, category_no',
-            function (err, cells) {
-                if (err) return dbError(res, err);
-                res.send(template.html(menu(null), template.monthly(months, cells)));
-            });
-    });
-});
 
 // [업그레이드] 예산 설정 (발표 「더 해 보고 싶은 것」)
 //   입력칸은 카테고리마다 하나, 아래 표는 뷰 v_budget_status 에서 예산 대비 지출을 읽는다.
@@ -642,57 +650,6 @@ app.get('/insights', (req, res) => {
 // [업그레이드] 5회 데이터 사전 + 6회 권한: DB 구조
 //   information_schema 로 DB 가 자기 구조를 보여 준다. 읽기 계정으로 질의하므로 맨 아래 SHOW GRANTS 는
 //   그 계정의 권한이다.
-const schemaQueries = [
-    [`select table_name, table_type from information_schema.tables
-      where table_schema = database() order by table_type, table_name`],
-    [`select c.table_name, c.column_name, c.column_type, c.is_nullable, c.column_default
-      from information_schema.columns c
-      join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name
-      where c.table_schema = database() and t.table_type = 'BASE TABLE'
-      order by c.table_name, c.ordinal_position`],
-    [`select tc.table_name, tc.constraint_name, tc.constraint_type,
-             group_concat(k.column_name order by k.ordinal_position) as columns,
-             max(k.referenced_table_name) as ref_table, rc.delete_rule, cc.check_clause
-      from information_schema.table_constraints tc
-      left join information_schema.key_column_usage k
-             on k.constraint_schema = tc.constraint_schema and k.table_name = tc.table_name
-            and k.constraint_name = tc.constraint_name
-      left join information_schema.referential_constraints rc
-             on rc.constraint_schema = tc.constraint_schema and rc.constraint_name = tc.constraint_name
-      left join information_schema.check_constraints cc
-             on cc.constraint_schema = tc.constraint_schema and cc.constraint_name = tc.constraint_name
-      where tc.table_schema = database()
-      group by tc.table_name, tc.constraint_name, tc.constraint_type, rc.delete_rule, cc.check_clause
-      order by tc.table_name, tc.constraint_type, tc.constraint_name`],
-    [`select table_name, index_name, seq_in_index, column_name, non_unique
-      from information_schema.statistics
-      where table_schema = database() order by table_name, index_name, seq_in_index`],
-    [`select table_name, view_definition from information_schema.views
-      where table_schema = database() order by table_name`],
-    ['show grants']
-];
-
-app.get('/schema', (req, res) => {
-    runAll(reader, schemaQueries, function (err, results) {
-        if (err) return dbError(res, err);
-        // SHOW GRANTS 는 그 계정이 받은 권한을 DB 를 가리지 않고 모두 돌려준다.
-        // 이 화면은 이 DB 를 보여 주므로 전역(*.*) 줄과 이 DB 의 줄만 남긴다.
-        const dbName = process.env.DB_NAME || 'allowance_record';
-        results[5] = results[5].filter((row) => {
-            const text = Object.values(row)[0];
-            return text.includes(' ON *.* ') || text.includes(' ON `' + dbName + '`.');
-        });
-        const baseTables = results[0].filter((t) => t.TABLE_TYPE === 'BASE TABLE').map((t) => t.TABLE_NAME);
-        // 표마다 SHOW CREATE TABLE (표 이름은 위 information_schema 결과에서만 온다)
-        const creates = baseTables.map((name) => ['show create table `' + name + '`']);
-        runAll(reader, creates, function (err, createResults) {
-            if (err) return dbError(res, err);
-            const createSql = createResults.map((rows) => rows[0]['Create Table']);
-            res.send(template.html(menu(null), template.schema(results, createSql)));
-        });
-    });
-});
-
 // [업그레이드] 2회 제약 조건: 카테고리·결제수단 관리
 //   지출이 남은 항목을 지우면 외래키(RESTRICT)가 막고(1451), 지출 없는 카테고리를 지우면
 //   그 예산이 외래키(CASCADE)로 함께 지워진다. 표 이름은 아래 두 값에서만 고른다.

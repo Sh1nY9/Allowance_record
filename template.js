@@ -55,6 +55,37 @@ function makeList(expenses) {
     return result;
 }
 
+// [업그레이드] 소비 통계의 탭. active 는 '' (분류별) | 'week' | 'month' | 'weekday'
+const statsTabs = [['', '분류별'], ['week', '주별'], ['month', '월별'], ['weekday', '요일별']];
+function statsHead(active) {
+    let tabs = '';
+    for (let i = 0; i < statsTabs.length; i++) {
+        const [view, name] = statsTabs[i];
+        const href = view === '' ? '/stats' : '/stats?view=' + view;
+        tabs += `<a href="${href}"${view === active ? ' aria-current="page"' : ''}>${name}</a>`;
+    }
+    return `<h2>소비 통계</h2><nav class="tabs">${tabs}</nav>`;
+}
+// 횟수 · 합계 · 평균 · 막대 한 줄씩. 막대는 가장 큰 합계를 100% 로 본다.
+function barRows(rows, label) {
+    let max = 0;
+    for (let i = 0; i < rows.length; i++) {
+        max = Math.max(max, Number(rows[i].total));
+    }
+    let result = '';
+    for (let i = 0; i < rows.length; i++) {
+        const rate = max > 0 ? Number(rows[i].total) / max * 100 : 0;
+        result += `<tr>
+            <td>${label(rows[i])}</td>
+            <td class="num">${rows[i].cnt}회</td>
+            <td class="num">${won(rows[i].total)}</td>
+            <td class="num">${rows[i].average === null ? '-' : won(rows[i].average)}</td>
+            <td class="bar-cell"><div class="bar" style="width: ${rate}%"></div></td>
+        </tr>`;
+    }
+    return result;
+}
+
 // [생성형 AI 활용]
 module.exports = {
     html(menu, body) {
@@ -446,11 +477,9 @@ module.exports = {
         result += '<a href="/create">지출 등록</a>';
         result += '<a href="/search">조건별 조회</a>';
         result += '<a href="/stats">소비 통계</a>';
-        result += '<a href="/monthly">월별 통계</a>';
         result += '<a href="/budget">예산</a>';
         result += '<a href="/insights">자동 분석</a>';
         result += '<a href="/category">카테고리 관리</a>';
-        result += '<a href="/schema">DB 구조</a>';
         if (id) {
             result += '<hr>';
             result += `<a href="/update/${id}">이 지출 수정</a>`;
@@ -565,7 +594,7 @@ module.exports = {
             </tr>`;
         }
         return `
-            <h2>소비 통계</h2>
+            ${statsHead('')}
             <form action="/stats" method="get" class="filter">
                 <label class="wide">기간
                     <div class="row"><input type="date" name="start" value="${q.start}"> ~ <input type="date" name="end" value="${q.end}"></div>
@@ -591,26 +620,12 @@ module.exports = {
             </table></div>
         `;
     },
-    // [업그레이드] 월별 통계
-    monthly(months, cells) {
+    // [업그레이드] 소비 통계의 월별 탭: 달마다 합계 + 달 × 카테고리 표
+    statsMonth(months, cells) {
         if (months.length === 0) {
-            return '<h2>월별 통계</h2><p class="empty">지출이 없습니다.</p>';
+            return statsHead('month') + '<p class="empty">지출이 없습니다.</p>';
         }
-        let max = 0;
-        for (let i = 0; i < months.length; i++) {
-            max = Math.max(max, Number(months[i].total));
-        }
-        let monthRows = '';
-        for (let i = 0; i < months.length; i++) {
-            const rate = max > 0 ? Number(months[i].total) / max * 100 : 0;
-            monthRows += `<tr>
-                <td>${months[i].month.slice(0, 7)}</td>
-                <td class="num">${months[i].cnt}회</td>
-                <td class="num">${won(months[i].total)}</td>
-                <td class="num">${won(months[i].average)}</td>
-                <td class="bar-cell"><div class="bar" style="width: ${rate}%"></div></td>
-            </tr>`;
-        }
+        const monthRows = barRows(months, (m) => m.month.slice(0, 7));
         // 월 × 카테고리: cells 는 (달, 카테고리) 한 칸이 한 행이다. 달마다 한 줄로 모은다.
         let header = '<th>달</th>';
         const categoryNames = [];
@@ -627,7 +642,7 @@ module.exports = {
             gridRows += '</tr>';
         }
         return `
-            <h2>월별 통계</h2>
+            ${statsHead('month')}
             <div class="table-wrap"><table>
                 <tr><th>달</th><th class="num">횟수</th><th class="num">합계</th><th class="num">평균</th><th></th></tr>
                 ${monthRows}
@@ -636,6 +651,29 @@ module.exports = {
             <div class="table-wrap"><table>
                 <tr>${header}</tr>
                 ${gridRows}
+            </table></div>
+        `;
+    },
+    // [업그레이드] 소비 통계의 주별 탭: 월요일 ~ 일요일
+    statsWeek(weeks) {
+        if (weeks.length === 0) {
+            return statsHead('week') + '<p class="empty">지출이 없습니다.</p>';
+        }
+        return `
+            ${statsHead('week')}
+            <div class="table-wrap"><table>
+                <tr><th>주 (월 ~ 일)</th><th class="num">횟수</th><th class="num">합계</th><th class="num">평균</th><th></th></tr>
+                ${barRows(weeks, (w) => `${w.week_start} ~ ${w.week_end.slice(5)}`)}
+            </table></div>
+        `;
+    },
+    // [업그레이드] 소비 통계의 요일별 탭
+    statsWeekday(days) {
+        return `
+            ${statsHead('weekday')}
+            <div class="table-wrap"><table>
+                <tr><th>요일</th><th class="num">횟수</th><th class="num">합계</th><th class="num">평균</th><th></th></tr>
+                ${barRows(days, (d) => d.name)}
             </table></div>
         `;
     },
@@ -743,69 +781,6 @@ module.exports = {
             html += '</section>';
         }
         return html;
-    },
-    // [업그레이드] 5회 데이터 사전 + 6회 권한
-    schema(results, createSql) {
-        const [tables, columns, constraints, indexes, views, grants] = results;
-        function table(headers, rows, keys) {
-            let html = '<div class="table-wrap"><table><tr>';
-            for (let i = 0; i < headers.length; i++) {
-                html += `<th>${headers[i]}</th>`;
-            }
-            html += '</tr>';
-            for (let r = 0; r < rows.length; r++) {
-                html += '<tr>';
-                for (let k = 0; k < keys.length; k++) {
-                    html += `<td>${escapeHtml(rows[r][keys[k]] ?? '')}</td>`;
-                }
-                html += '</tr>';
-            }
-            return html + '</table></div>';
-        }
-        let creates = '';
-        for (let i = 0; i < createSql.length; i++) {
-            creates += `<pre class="sql">${escapeHtml(createSql[i])}</pre>`;
-        }
-        let viewDefs = '';
-        for (let i = 0; i < views.length; i++) {
-            viewDefs += `<h4>${views[i].TABLE_NAME}</h4><pre class="sql wrap">${escapeHtml(views[i].VIEW_DEFINITION)}</pre>`;
-        }
-        let grantText = '';
-        for (let i = 0; i < grants.length; i++) {
-            grantText += Object.values(grants[i])[0] + ';\n';
-        }
-        return `
-            <h2>DB 구조</h2>
-            <section class="schema-part">
-            <h3>표와 뷰 (TABLES)</h3>
-            ${table(['이름', '종류'], tables, ['TABLE_NAME', 'TABLE_TYPE'])}
-            </section>
-            <section class="schema-part">
-            <h3>열 (COLUMNS)</h3>
-            ${table(['표', '열', '자료형', 'NULL', '기본값'], columns, ['TABLE_NAME', 'COLUMN_NAME', 'COLUMN_TYPE', 'IS_NULLABLE', 'COLUMN_DEFAULT'])}
-            </section>
-            <section class="schema-part">
-            <h3>제약 조건 (TABLE_CONSTRAINTS · KEY_COLUMN_USAGE · REFERENTIAL_CONSTRAINTS · CHECK_CONSTRAINTS)</h3>
-            ${table(['표', '이름', '종류', '열', '가리키는 표', '삭제 규칙', 'CHECK'], constraints,
-                ['TABLE_NAME', 'CONSTRAINT_NAME', 'CONSTRAINT_TYPE', 'columns', 'ref_table', 'DELETE_RULE', 'CHECK_CLAUSE'])}
-            </section>
-            <section class="schema-part">
-            <h3>인덱스 (STATISTICS)</h3>
-            ${table(['표', '인덱스', '순서', '열', '중복 허용'], indexes, ['TABLE_NAME', 'INDEX_NAME', 'SEQ_IN_INDEX', 'COLUMN_NAME', 'NON_UNIQUE'])}
-            </section>
-            <section class="schema-part">
-            <h3>뷰 정의 (VIEWS)</h3>
-            ${viewDefs}
-            </section>
-            <section class="schema-part">
-            <h3>SHOW CREATE TABLE</h3>
-            ${creates}
-            </section>
-            <section class="schema-part">
-            <h3>이 화면을 읽는 계정의 권한 (SHOW GRANTS 가운데 전역과 이 DB)</h3>
-            <pre class="sql">${escapeHtml(grantText)}</pre>
-            </section>
-        `;
     },
     notice(message) {
         return `<p class="notice">${message}</p>`;
