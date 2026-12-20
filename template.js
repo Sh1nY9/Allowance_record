@@ -9,6 +9,10 @@
 function won(amount) {
     return Number(amount).toLocaleString('ko-KR') + '원';
 }
+// SQL 원문을 화면에 그대로 보이기 위해 < > & 를 바꾼다
+function escapeHtml(text) {
+    return String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
 function makeOptions(rows, selected, emptyText) {
     let result = '';
     if (emptyText) {
@@ -359,6 +363,28 @@ module.exports = {
                     .bar.over {
                         background: var(--danger);
                     }
+                    .insight {
+                        border: 1px solid var(--line);
+                        border-radius: 12px;
+                        padding: 16px 18px;
+                        margin-bottom: 16px;
+                    }
+                    .insight h3 {
+                        margin: 0 0 10px;
+                    }
+                    .insight h4 {
+                        margin: 14px 0 6px;
+                        font-size: 15px;
+                    }
+                    pre.sql {
+                        background: #0f172a;
+                        color: #e2e8f0;
+                        border-radius: 10px;
+                        padding: 12px 14px;
+                        font-size: 13px;
+                        overflow-x: auto;
+                        white-space: pre;
+                    }
                     .muted {
                         color: var(--muted);
                     }
@@ -418,6 +444,7 @@ module.exports = {
         result += '<a href="/stats">소비 통계</a>';
         result += '<a href="/monthly">월별 통계</a>';
         result += '<a href="/budget">예산</a>';
+        result += '<a href="/insights">자동 분석</a>';
         result += '<a href="/category">카테고리 관리</a>';
         if (id) {
             result += '<hr>';
@@ -510,12 +537,14 @@ module.exports = {
         // 카테고리별 합계를 막대로 보여주기 위해 가장 큰 합계(맨 위 행)를 기준으로 비율 계산
         let categoryRows = '';
         for (let i = 0; i < byCategory.length; i++) {
-            const rate = Number(byCategory[i].total) / Number(byCategory[0].total) * 100;
+            // [업그레이드] 지출이 없는 카테고리(합계 0, 평균 NULL)도 행으로 온다. 맨 위 합계가 0 이면 막대는 0.
+            const max = Number(byCategory[0].total);
+            const rate = max > 0 ? Number(byCategory[i].total) / max * 100 : 0;
             categoryRows += `<tr>
                 <td><span class="badge">${byCategory[i].name}</span></td>
                 <td class="num">${byCategory[i].cnt}회</td>
                 <td class="num">${won(byCategory[i].total)}</td>
-                <td class="num">${won(byCategory[i].average)}</td>
+                <td class="num">${byCategory[i].average === null ? '-' : won(byCategory[i].average)}</td>
                 <td class="bar-cell"><div class="bar" style="width: ${rate}%"></div></td>
             </tr>`;
         }
@@ -656,6 +685,55 @@ module.exports = {
                 <p><button type="submit">저장</button></p>
             </form>
         `;
+    },
+    // [업그레이드] 3회 자동 분석: 카드마다 결과 표와 쓰인 SQL
+    insights(month, cards, results) {
+        const ym = month.slice(0, 7);
+        let html = `
+            <h2>자동 분석</h2>
+            <form action="/insights" method="get" class="inline">
+                <input type="month" name="month" value="${ym}">
+                <button type="submit">보기</button>
+            </form>
+            `;
+        let k = 0;
+        for (let i = 0; i < cards.length; i++) {
+            html += `<section class="insight"><h3>${i + 1}. ${cards[i].title} <span class="badge">${cards[i].tag}</span></h3>`;
+            for (let j = 0; j < cards[i].queries.length; j++) {
+                const query = cards[i].queries[j];
+                const rows = results[k];
+                k++;
+                if (query.label) {
+                    html += `<h4>${query.label}</h4>`;
+                }
+                if (rows.length === 0) {
+                    html += '<p class="empty">해당하는 것이 없습니다.</p>';
+                } else {
+                    html += '<div class="table-wrap"><table><tr>';
+                    for (let c = 0; c < query.columns.length; c++) {
+                        html += `<th${query.columns[c][2] === 'won' ? ' class="num"' : ''}>${query.columns[c][1]}</th>`;
+                    }
+                    html += '</tr>';
+                    for (let r = 0; r < rows.length; r++) {
+                        html += '<tr>';
+                        for (let c = 0; c < query.columns.length; c++) {
+                            const [key, , kind] = query.columns[c];
+                            const value = rows[r][key];
+                            if (kind === 'won') {
+                                html += `<td class="num">${won(value)}</td>`;
+                            } else {
+                                html += `<td>${value ?? ''}</td>`;
+                            }
+                        }
+                        html += '</tr>';
+                    }
+                    html += '</table></div>';
+                }
+                html += `<pre class="sql">${escapeHtml(query.sql)}</pre>`;
+            }
+            html += '</section>';
+        }
+        return html;
     },
     notice(message) {
         return `<p class="notice">${message}</p>`;

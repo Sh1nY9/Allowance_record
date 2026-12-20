@@ -235,39 +235,43 @@ app.get('/stats', (req, res) => {
         min : clean(req.query.min || '')
     };
     // 기간 조건 (카테고리별, 결제수단별 집계에 모두 사용)
-    let dateWhere = ' where 1=1';
+    let dateCond = '';
     const dateValues = [];
     if (q.start !== '') {
-        dateWhere += ' and e.spent_date >= ?';
+        dateCond += ' and e.spent_date >= ?';
         dateValues.push(q.start);
     }
     if (q.end !== '') {
-        dateWhere += ' and e.spent_date <= ?';
+        dateCond += ' and e.spent_date <= ?';
         dateValues.push(q.end);
     }
+    const dateWhere = ' where 1=1' + dateCond;
     // 카테고리별 집계: 결제수단 조건과 HAVING(합계 이상) 조건을 추가로 붙임
     // [추가 학습/변경] 1. ROUND(AVG(amount))
     //   AVG가 평균을 구하고 ROUND가 소수 첫째 자리에서 반올림해 정수로 돌려준다. 평균이 4750.333…처럼
     //   길게 나오는 것을 막아, 카테고리별 통계 표에서 읽기 쉽다.
     //   결과: 카테고리별 통계의 평균 열이 4750처럼 정수로 표시된다.
-    let categorySql = `select c.name, count(*) as cnt, sum(e.amount) as total, round(avg(e.amount)) as average
-        from expense e
-        join category c on e.category_no = c.id
-        join payment p on e.payment_no = p.id` + dateWhere;
+    // [업그레이드] 3회 OUTER JOIN
+    //   원본은 expense 에서 출발하는 JOIN 이라 그 기간에 지출이 없는 카테고리는 표에서 빠졌다.
+    //   category 에서 출발해 expense 를 LEFT JOIN 하면 지출이 없는 카테고리도 0회로 남는다.
+    //   그래서 기간·결제수단 조건은 WHERE 가 아니라 ON 에 붙인다(WHERE 에 두면 빈 행이 다시 걸러진다).
+    let categorySql = `select c.name, count(e.id) as cnt, coalesce(sum(e.amount), 0) as total, round(avg(e.amount)) as average
+        from category c
+        left join expense e on e.category_no = c.id` + dateCond;
     const categoryValues = [];
     for (let i = 0; i < dateValues.length; i++) {
         categoryValues.push(dateValues[i]);
     }
     if (q.payment_no !== '') {
-        categorySql += ' and p.id = ?';
+        categorySql += ' and e.payment_no = ?';
         categoryValues.push(Number(q.payment_no));
     }
     categorySql += ' group by c.id, c.name';
     if (q.min !== '') {
-        categorySql += ' having sum(e.amount) >= ?';
+        categorySql += ' having coalesce(sum(e.amount), 0) >= ?';
         categoryValues.push(Number(q.min));
     }
-    categorySql += ' order by total desc';
+    categorySql += ' order by total desc, c.id';
     // 결제수단별 집계: 기간만 적용
     const paymentSql = `select p.name, count(*) as cnt, sum(e.amount) as total
         from expense e
@@ -350,6 +354,150 @@ app.post('/budget', (req, res) => {
             [values], function (err, results) {
             if (err) return dbError(res, err);
             res.redirect('/budget?month=' + month.slice(0, 7));
+        });
+    });
+});
+
+// [업그레이드] 3회 서브쿼리와 집합 연산: 자동 분석
+//   카드마다 질의와 그 결과를 함께 보여 준다. ? 에는 고른 달(m)과 지난달(p)의 1일이 들어간다.
+//   한 달 범위는 spent_date >= m AND spent_date < m + INTERVAL 1 MONTH 로 쓴다.
+const expenseColumns = [['spent_date', '날짜'], ['category', '카테고리'], ['amount', '금액', 'won'], ['memo', '메모']];
+const insightCards = [
+    {
+        title: '이 달 평균보다 큰 지출',
+        tag: '단일행 서브쿼리',
+        queries: [{
+            columns: expenseColumns,
+            sql: `SELECT spent_date, category, amount, memo
+FROM v_expense
+WHERE spent_date >= ? AND spent_date < ? + INTERVAL 1 MONTH
+  AND amount > (SELECT AVG(amount) FROM expense
+                WHERE spent_date >= ? AND spent_date < ? + INTERVAL 1 MONTH)
+ORDER BY amount DESC`,
+            values: (m, p) => [m, m, m, m]
+        }]
+    },
+    {
+        title: '평소보다 크게 쓴 지출 (같은 카테고리 평균의 2배 초과)',
+        tag: '연관 서브쿼리',
+        queries: [{
+            columns: expenseColumns,
+            sql: `SELECT e.spent_date, e.category, e.amount, e.memo
+FROM v_expense e
+WHERE e.spent_date >= ? AND e.spent_date < ? + INTERVAL 1 MONTH
+  AND e.amount > 2 * (SELECT AVG(e2.amount) FROM expense e2
+                      WHERE e2.category_no = e.category_no)
+ORDER BY e.amount DESC`,
+            values: (m, p) => [m, m]
+        }]
+    },
+    {
+        title: '이 달 한 번도 안 쓴 카테고리',
+        tag: 'NOT EXISTS',
+        queries: [{
+            columns: [['name', '카테고리']],
+            sql: `SELECT c.name
+FROM category c
+WHERE NOT EXISTS (SELECT 1 FROM expense e
+                  WHERE e.category_no = c.id
+                    AND e.spent_date >= ? AND e.spent_date < ? + INTERVAL 1 MONTH)
+ORDER BY c.id`,
+            values: (m, p) => [m, m]
+        }]
+    },
+    {
+        title: '예산을 넘은 카테고리의 지출',
+        tag: '다중행 서브쿼리 IN',
+        queries: [{
+            columns: expenseColumns,
+            sql: `SELECT spent_date, category, amount, memo
+FROM v_expense
+WHERE spent_date >= ? AND spent_date < ? + INTERVAL 1 MONTH
+  AND category_no IN (SELECT category_no FROM v_budget_status
+                      WHERE month = ? AND is_over = 1)
+ORDER BY spent_date`,
+            values: (m, p) => [m, m, m]
+        }]
+    },
+    {
+        title: '지난달과 비교',
+        tag: 'INTERSECT · EXCEPT',
+        queries: [{
+            label: '지난달과 이 달 모두 쓴 카테고리',
+            columns: [['name', '카테고리']],
+            sql: `SELECT c.name FROM expense e JOIN category c ON c.id = e.category_no
+WHERE e.spent_date >= ? AND e.spent_date < ? + INTERVAL 1 MONTH
+INTERSECT
+SELECT c.name FROM expense e JOIN category c ON c.id = e.category_no
+WHERE e.spent_date >= ? AND e.spent_date < ? + INTERVAL 1 MONTH`,
+            values: (m, p) => [p, p, m, m]
+        }, {
+            label: '지난달엔 쓰고 이 달엔 안 쓴 카테고리',
+            columns: [['name', '카테고리']],
+            sql: `SELECT c.name FROM expense e JOIN category c ON c.id = e.category_no
+WHERE e.spent_date >= ? AND e.spent_date < ? + INTERVAL 1 MONTH
+EXCEPT
+SELECT c.name FROM expense e JOIN category c ON c.id = e.category_no
+WHERE e.spent_date >= ? AND e.spent_date < ? + INTERVAL 1 MONTH`,
+            values: (m, p) => [p, p, m, m]
+        }]
+    },
+    {
+        title: '카테고리별 합계와 전체 합계',
+        tag: 'UNION ALL',
+        queries: [{
+            columns: [['category', '카테고리'], ['total', '합계', 'won']],
+            sql: `SELECT c.name AS category, SUM(e.amount) AS total
+FROM expense e JOIN category c ON c.id = e.category_no
+WHERE e.spent_date >= ? AND e.spent_date < ? + INTERVAL 1 MONTH
+GROUP BY c.id, c.name
+UNION ALL
+SELECT '합계', SUM(amount)
+FROM expense
+WHERE spent_date >= ? AND spent_date < ? + INTERVAL 1 MONTH`,
+            values: (m, p) => [m, m, m, m]
+        }]
+    }
+];
+
+// 'YYYY-MM-01' 의 지난달 1일
+function previousMonth(month) {
+    let year = Number(month.slice(0, 4));
+    let mon = Number(month.slice(5, 7)) - 1;
+    if (mon === 0) {
+        year -= 1;
+        mon = 12;
+    }
+    return `${year}-${String(mon).padStart(2, '0')}-01`;
+}
+
+// 카드의 질의를 차례로 돌려 결과 행 배열들을 같은 순서로 돌려준다.
+function runInsights(pool, month, done) {
+    const prev = previousMonth(month);
+    const jobs = [];
+    for (let i = 0; i < insightCards.length; i++) {
+        for (let j = 0; j < insightCards[i].queries.length; j++) {
+            jobs.push(insightCards[i].queries[j]);
+        }
+    }
+    const results = [];
+    function step(k) {
+        if (k === jobs.length) { return done(null, results); }
+        pool.query(jobs[k].sql, jobs[k].values(month, prev), function (err, rows) {
+            if (err) return done(err);
+            results.push(rows);
+            step(k + 1);
+        });
+    }
+    step(0);
+}
+
+app.get('/insights', (req, res) => {
+    pickMonth(db, req.query.month, function (err, month) {
+        if (err) return dbError(res, err);
+        runInsights(db, month, function (err, results) {
+            if (err) return dbError(res, err);
+            res.send(template.html(menu(null), template.insights(month, insightCards, results)));
         });
     });
 });
