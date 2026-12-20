@@ -676,6 +676,10 @@ module.exports = {
                 ${statusRows}
             </table></div>
             <h3>${ym} 예산 정하기</h3>
+            <form action="/budget/copy" method="post" class="inline">
+                <input type="hidden" name="month" value="${ym}">
+                <button type="submit">지난달 예산 복사</button>
+            </form>
             <form action="/budget" method="post">
                 <input type="hidden" name="month" value="${ym}">
                 <div class="table-wrap"><table>
@@ -790,6 +794,14 @@ module.exports = {
                 ${categoryRows}
             </table></div>
             ${addForm('category')}
+            <h3>카테고리 합치기</h3>
+            <form action="/category/merge" method="post" class="inline">
+                <select name="from">${makeOptions(categories, null, null)}</select>
+                <span>을(를)</span>
+                <select name="to">${makeOptions(categories, null, null)}</select>
+                <span>(으)로</span>
+                <button type="submit">합치기</button>
+            </form>
             <h3>결제수단</h3>
             <div class="table-wrap"><table>
                 <tr><th>이름</th><th class="num">지출</th><th></th></tr>

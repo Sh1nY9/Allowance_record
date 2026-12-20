@@ -54,9 +54,14 @@ const dbMessages = {
     1452: '존재하지 않는 카테고리나 결제수단입니다.',      // 외래키: 없는 번호를 가리킴
     1451: '이 항목을 쓰는 지출이 있어 삭제할 수 없습니다.', // 외래키: RESTRICT
     1062: '이미 같은 이름이 있습니다.',                    // UNIQUE
-    1406: '이름이 너무 깁니다(20자 이하).'                 // VARCHAR(20) 초과
+    1406: '이름이 너무 깁니다(20자 이하).',                // VARCHAR(20) 초과
+    1264: '값이 너무 큽니다.'                              // INT 범위 초과
 };
 function dbError(res, err) {
+    if (err.status) {
+        // 앱이 정한 업무 규칙 위반 (트랜잭션을 되돌린 뒤 여기로 온다)
+        return res.status(err.status).send(notice(err.message));
+    }
     if (err.sqlState === '45000') {
         // 트리거가 SIGNAL 로 보낸 메시지
         return res.status(400).send(notice(err.sqlMessage));
@@ -320,40 +325,137 @@ app.get('/monthly', (req, res) => {
 
 // [업그레이드] 예산 설정 (발표 「더 해 보고 싶은 것」)
 //   입력칸은 카테고리마다 하나, 아래 표는 뷰 v_budget_status 에서 예산 대비 지출을 읽는다.
+function renderBudget(res, month, skipped) {
+    const formSql = `select c.id, c.name, b.amount
+        from category c
+        left join budget b on b.category_no = c.id and b.month = ?
+        order by c.id`;
+    db.query(formSql, [month], function (err, categories) {
+        if (err) return dbError(res, err);
+        db.query(`select category, budget, spent, remaining, rate, is_over
+            from v_budget_status where month = ? order by rate desc`, [month], function (err, status) {
+            if (err) return dbError(res, err);
+            res.send(template.html(menu(null), template.budget(month, categories, status, skipped)));
+        });
+    });
+}
+
 app.get('/budget', (req, res) => {
     pickMonth(db, req.query.month, function (err, month) {
         if (err) return dbError(res, err);
-        const formSql = `select c.id, c.name, b.amount
-            from category c
-            left join budget b on b.category_no = c.id and b.month = ?
-            order by c.id`;
-        db.query(formSql, [month], function (err, categories) {
-            if (err) return dbError(res, err);
-            db.query(`select category, budget, spent, remaining, rate, is_over
-                from v_budget_status where month = ? order by rate desc`, [month], function (err, status) {
-                if (err) return dbError(res, err);
-                res.send(template.html(menu(null), template.budget(month, categories, status, [])));
-            });
-        });
+        renderBudget(res, month, []);
     });
 });
 
+// [업그레이드] 4회 트랜잭션
+//   풀의 query 는 문장마다 다른 연결을 쓸 수 있다. 트랜잭션은 한 연결 안에서만 이어지므로
+//   getConnection 으로 연결 하나를 빌려 START TRANSACTION → work → COMMIT, 실패하면 ROLLBACK 한다.
+//   work(conn, done) 는 끝나면 done(null) 을, 되돌려야 하면 done(오류) 를 부른다.
+function withTransaction(work, finish) {
+    db.getConnection(function (err, conn) {
+        if (err) return finish(err);
+        conn.beginTransaction(function (err) {
+            if (err) {
+                conn.release();
+                return finish(err);
+            }
+            work(conn, function (err) {
+                if (err) {
+                    return conn.rollback(function () {
+                        conn.release();
+                        finish(err);
+                    });
+                }
+                conn.commit(function (err) {
+                    if (err) {
+                        return conn.rollback(function () {
+                            conn.release();
+                            finish(err);
+                        });
+                    }
+                    conn.release();
+                    finish(null);
+                });
+            });
+        });
+    });
+}
+
+// 지난달 예산 복사: 이번 달 예산을 지우고 지난달 것을 넣는다.
+//   SQL 은 오류 없이 돌아도 복사된 행이 0 이면 업무 규칙 위반이다(4회 ⑤). 그러면 ROLLBACK 해서
+//   앞에서 지운 이번 달 예산까지 되살린다.
+app.post('/budget/copy', (req, res) => {
+    const month = readMonth(req.body.month);
+    if (month === null) { return res.status(400).send(notice('달을 확인하세요.')); }
+    withTransaction(function (conn, done) {
+        conn.query('delete from budget where month = ?', [month], function (err) {
+            if (err) return done(err);
+            conn.query(`insert into budget (category_no, month, amount)
+                select category_no, ?, amount from budget where month = ?`,
+                [month, previousMonth(month)], function (err, result) {
+                if (err) return done(err);
+                if (result.affectedRows === 0) {
+                    return done({ status: 400, message: '지난달 예산이 없어 복사하지 않았습니다.' });
+                }
+                done(null);
+            });
+        });
+    }, function (err) {
+        if (err) return dbError(res, err);
+        res.redirect('/budget?month=' + month.slice(0, 7));
+    });
+});
+
+// 예산 일괄 저장: 카테고리 한 줄 = 두 문장(그 달 예산 DELETE → 새 값 INSERT).
+//   줄마다 SAVEPOINT 를 찍고, 새 값이 CHECK(금액 > 0)나 INT 범위에 걸리면 그 줄만
+//   ROLLBACK TO SAVEPOINT 로 되돌린다. DELETE 까지 취소되므로 원래 예산이 살아나고,
+//   나머지 줄은 COMMIT 된다. 금액의 크기 검사는 앱이 하지 않고 DB 에 맡긴다.
 app.post('/budget', (req, res) => {
     const month = readMonth(req.body.month);
     if (month === null) { return res.status(400).send(notice('달을 확인하세요.')); }
-    db.query('select id from category', function (err, categories) {
+    db.query('select id, name from category order by id', function (err, categories) {
         if (err) return dbError(res, err);
-        const values = [];
+        const lines = [];
+        const skippedIds = [];
         for (let i = 0; i < categories.length; i++) {
             const text = String(req.body['amount_' + categories[i].id] || '').trim();
-            if (text === '') continue;
-            values.push([categories[i].id, month, Number(text)]);
+            if (text === '') continue;                                   // 빈 칸: 그 카테고리는 그대로
+            if (!/^-?\d+$/.test(text)) {                                 // 숫자가 아님: 문장을 만들지 않는다
+                skippedIds.push(categories[i].id);
+                continue;
+            }
+            lines.push({ id: categories[i].id, amount: Number(text) });
         }
-        if (values.length === 0) { return res.redirect('/budget?month=' + month.slice(0, 7)); }
-        db.query('insert into budget (category_no, month, amount) values ? as new on duplicate key update amount = new.amount',
-            [values], function (err, results) {
+        withTransaction(function (conn, done) {
+            function step(k) {
+                if (k === lines.length) { return done(null); }
+                const line = lines[k];
+                const savepoint = 'line_' + line.id;
+                conn.query('SAVEPOINT ' + savepoint, function (err) {
+                    if (err) return done(err);
+                    conn.query('delete from budget where category_no = ? and month = ?', [line.id, month], function (err) {
+                        if (err) return done(err);
+                        conn.query('insert into budget (category_no, month, amount) values (?, ?, ?)',
+                            [line.id, month, line.amount], function (err) {
+                            if (err && (err.errno === 3819 || err.errno === 1264)) {
+                                return conn.query('ROLLBACK TO SAVEPOINT ' + savepoint, function (err) {
+                                    if (err) return done(err);
+                                    skippedIds.push(line.id);
+                                    step(k + 1);
+                                });
+                            }
+                            if (err) return done(err);
+                            step(k + 1);
+                        });
+                    });
+                });
+            }
+            step(0);
+        }, function (err) {
             if (err) return dbError(res, err);
-            res.redirect('/budget?month=' + month.slice(0, 7));
+            if (skippedIds.length === 0) { return res.redirect('/budget?month=' + month.slice(0, 7)); }
+            const skipped = categories.filter((c) => skippedIds.includes(c.id)).map((c) => c.name);
+            renderBudget(res, month, skipped);
         });
     });
 });
@@ -560,6 +662,45 @@ app.post('/category/delete', (req, res) => {
     db.query(`delete from ${kind} where id = ?`, [id], function (err, results) {
         if (err) return dbError(res, err);
         res.redirect('/category');
+    });
+});
+
+// [업그레이드] 4회 트랜잭션: 카테고리 합치기 (from 을 to 로)
+//   지출 옮기기 → 같은 달 예산 더하기 → 더한 예산 지우기 → 남은 예산 옮기기 → 카테고리 삭제.
+//   다섯 문장이 모두 되거나 하나도 안 되어야 한다. 중간에 실패하면 앞에서 옮긴 지출까지 되돌린다.
+app.post('/category/merge', (req, res) => {
+    const from = Number(req.body.from);
+    const to = Number(req.body.to);
+    const wrong = () => res.status(400).send(notice('합칠 두 카테고리를 확인하세요.'));
+    if (req.body.from === '' || req.body.to === '' || !Number.isInteger(from) || !Number.isInteger(to) || from === to) {
+        return wrong();
+    }
+    db.query('select count(*) as n from category where id in (?, ?)', [from, to], function (err, rows) {
+        if (err) return dbError(res, err);
+        if (rows[0].n !== 2) return wrong();
+        const steps = [
+            ['update expense set category_no = ? where category_no = ?', [to, from]],
+            [`update budget a join budget b on a.month = b.month
+                set a.amount = a.amount + b.amount
+                where a.category_no = ? and b.category_no = ?`, [to, from]],
+            [`delete b from budget b join budget a on a.month = b.month and a.category_no = ?
+                where b.category_no = ?`, [to, from]],
+            ['update budget set category_no = ? where category_no = ?', [to, from]],
+            ['delete from category where id = ?', [from]]
+        ];
+        withTransaction(function (conn, done) {
+            function step(k) {
+                if (k === steps.length) { return done(null); }
+                conn.query(steps[k][0], steps[k][1], function (err) {
+                    if (err) return done(err);
+                    step(k + 1);
+                });
+            }
+            step(0);
+        }, function (err) {
+            if (err) return dbError(res, err);
+            res.redirect('/category');
+        });
     });
 });
 
