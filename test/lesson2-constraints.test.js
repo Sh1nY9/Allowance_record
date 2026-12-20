@@ -52,6 +52,32 @@ test('카테고리 관리 화면에 두 목록이 나온다', async () => {
     assert.match(r.body, /간편결제/);
 });
 
+// 카테고리 관리 화면의 삭제 양식 가운데 (종류, 번호) 의 것
+function deleteForm(body, kind, id) {
+    const forms = body.match(/<form action="\/category\/delete"[\s\S]*?<\/form>/g) || [];
+    return forms.find((f) => f.includes(`name="kind" value="${kind}"`) && f.includes(`name="id" value="${id}"`));
+}
+
+test('지출이 있는 항목의 삭제 단추는 꺼져 있고, 없는 항목은 켜져 있다', async () => {
+    await conn.query("insert into category (name) values ('빈 항목')");
+    try {
+        const empty = await categoryId('빈 항목');
+        const { body } = await h.get(app.url + '/category');
+        assert.match(deleteForm(body, 'category', 1), /<button[^>]*disabled/);
+        assert.match(deleteForm(body, 'payment', 1), /<button[^>]*disabled/);
+        assert.doesNotMatch(deleteForm(body, 'category', empty), /disabled/);
+    } finally {
+        await conn.query("delete from category where name = '빈 항목'");
+    }
+});
+
+test('삭제와 합치기는 한 번 더 묻고, 화면에 설명 문장은 없다', async () => {
+    const { body } = await h.get(app.url + '/category');
+    assert.match(deleteForm(body, 'category', 1), /onsubmit="return confirm\(/);
+    assert.match(body, /<form action="\/category\/merge"[^>]*onsubmit="return confirm\(/);
+    assert.doesNotMatch(body, /외래키/);
+});
+
 test('RESTRICT: 지출이 있는 카테고리·결제수단은 지울 수 없다', async () => {
     const r = await h.post(app.url + '/category/delete', { kind: 'category', id: '1' });
     assert.equal(r.status, 400);

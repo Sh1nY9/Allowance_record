@@ -1,4 +1,4 @@
-// 소비 통계 한 화면 안의 탭: 분류별(원래 화면) · 주별 · 월별 · 요일별
+// 소비 통계 한 화면 안의 탭: 분류별(원래 화면) · 주별 · 월별 · 요일별, 그리고 화면 틀(메뉴)
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const h = require('./helpers');
@@ -66,4 +66,18 @@ test('월별 통계는 메뉴에서 빠지고 소비 통계 안으로 들어갔�
     const { body } = await h.get(app.url + '/');
     assert.doesNotMatch(body, /href="\/monthly"/);
     assert.equal((await h.get(app.url + '/monthly')).status, 404);
+});
+
+test('메뉴는 지금 보고 있는 화면에 aria-current 를 단다', async () => {
+    for (const [path, href, name] of [['/', '/', '지출 목록'], ['/stats?view=week', '/stats', '소비 통계'],
+        ['/category', '/category', '카테고리 관리'], ['/budget?month=2026-09', '/budget', '예산']]) {
+        const { body } = await h.get(app.url + path);
+        const current = body.match(/<a href="[^"]*" aria-current="page"[^>]*>[^<]*<\/a>/g) || [];
+        assert.ok(current.includes(`<a href="${href}" aria-current="page">${name}</a>`), path + ' ' + current);
+    }
+});
+
+test('머리말 설명 문장이 없다', async () => {
+    const { body } = await h.get(app.url + '/');
+    assert.doesNotMatch(body, /용돈 지출을 카테고리·결제수단과 함께 기록하고 통계로 확인해요/);
 });

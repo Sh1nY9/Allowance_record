@@ -58,13 +58,14 @@ app.use(express.urlencoded({ extended: true }));
 const listSql = `select e.id, e.spent_date, e.category, e.payment, e.amount, e.memo
     from v_expense e`;
 
-function menu(id) {
-    return template.menu(id);
+// 화면 틀(메뉴 + 본문). 메뉴는 지금 요청의 경로로 현재 화면을 표시한다.
+function page(res, id, body) {
+    return template.html(template.menu(id, res.req.path), body);
 }
 
 // 안내 한 줄짜리 화면
 function notice(message) {
-    return template.html(menu(null), template.notice(message));
+    return template.html(template.menu(null, ''), template.notice(message));
 }
 
 // [업그레이드] DB 오류 처리
@@ -132,7 +133,7 @@ app.get('/', (req, res) => {
     //   결과: 최근 날짜의 지출이 목록 맨 위에 나타난다.
     db.query(listSql + ' order by e.spent_date desc, e.id desc', function (err, expenses) {
         if (err) return dbError(res, err);
-        res.send(template.html(menu(null), template.list(expenses)));
+        res.send(page(res, null, template.list(expenses)));
     });
 });
 
@@ -141,7 +142,7 @@ app.get('/create', (req, res) => {
         if (err) return dbError(res, err);
         db.query('SELECT * FROM payment', function (err, payments) {
             if (err) return dbError(res, err);
-            res.send(template.html(menu(null), template.create(categories, payments)));
+            res.send(page(res, null, template.create(categories, payments)));
         });
     });
 });
@@ -167,7 +168,7 @@ app.get('/update/:id', (req, res) => {
             if (err) return dbError(res, err);
             db.query('SELECT * FROM payment', function (err, payments) {
                 if (err) return dbError(res, err);
-                res.send(template.html(menu(id), template.update(expense, categories, payments)));
+                res.send(page(res, id, template.update(expense, categories, payments)));
             });
         });
     });
@@ -190,7 +191,7 @@ app.get('/delete/:id', (req, res) => {
     db.query(listSql + ' where e.id = ?', [id], function (err, results) {
         if (err) return dbError(res, err);
         if (results.length === 0) { return res.status(404).send('404 Not Found'); }
-        res.send(template.html(menu(id), template.delete(results[0])));
+        res.send(page(res, id, template.delete(results[0])));
     });
 });
 
@@ -249,7 +250,7 @@ app.get('/search', (req, res) => {
             if (err) return dbError(res, err);
             db.query('SELECT * FROM payment', function (err, payments) {
                 if (err) return dbError(res, err);
-                res.send(template.html(menu(null), template.search(categories, payments, expenses, q)));
+                res.send(page(res, null, template.search(categories, payments, expenses, q)));
             });
         });
     });
@@ -270,7 +271,7 @@ app.get('/stats', (req, res) => {
     if (Object.hasOwn(statsViews, view)) {
         return runAll(reader, statsViews[view], function (err, results) {
             if (err) return dbError(res, err);
-            res.send(template.html(menu(null), template[statsTemplates[view]](...results)));
+            res.send(page(res, null, template[statsTemplates[view]](...results)));
         });
     }
     statsByCategory(req, res);
@@ -333,7 +334,7 @@ function statsByCategory(req, res) {
             if (err) return dbError(res, err);
             db.query('SELECT * FROM payment', function (err, payments) {
                 if (err) return dbError(res, err);
-                res.send(template.html(menu(null), template.stats(payments, byCategory, byPayment, q)));
+                res.send(page(res, null, template.stats(payments, byCategory, byPayment, q)));
             });
         });
     });
@@ -368,7 +369,7 @@ function renderBudget(res, month, skipped) {
         db.query(`select category, budget, spent, remaining, rate, is_over
             from v_budget_status where month = ? order by rate desc`, [month], function (err, status) {
             if (err) return dbError(res, err);
-            res.send(template.html(menu(null), template.budget(month, categories, status, skipped)));
+            res.send(page(res, null, template.budget(month, categories, status, skipped)));
         });
     });
 }
@@ -642,7 +643,7 @@ app.get('/insights', (req, res) => {
         if (err) return dbError(res, err);
         runInsights(reader, month, function (err, results) {
             if (err) return dbError(res, err);
-            res.send(template.html(menu(null), template.insights(month, insightCards, results)));
+            res.send(page(res, null, template.insights(month, insightCards, results)));
         });
     });
 });
@@ -675,7 +676,7 @@ app.get('/category', (req, res) => {
         if (err) return dbError(res, err);
         db.query(paymentSql, function (err, payments) {
             if (err) return dbError(res, err);
-            res.send(template.html(menu(null), template.category(categories, payments)));
+            res.send(page(res, null, template.category(categories, payments)));
         });
     });
 });
@@ -756,7 +757,7 @@ app.get('/:id', (req, res) => {
     db.query(listSql + ' where e.id = ?', [id], function (err, results) {
         if (err) return dbError(res, err);
         if (results.length === 0) { return res.status(404).send('404 Not Found'); }
-        res.send(template.html(menu(id), template.read(results[0])));
+        res.send(page(res, id, template.read(results[0])));
     });
 });
 

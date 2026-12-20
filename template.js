@@ -98,200 +98,252 @@ module.exports = {
                 <title>소비 통계 가계부</title>
                 <style>
                     :root {
-                        --primary: #059669;
-                        --primary-dark: #047857;
-                        --primary-soft: #d1fae5;
-                        --danger: #dc2626;
-                        --bg: #f1f5f4;
-                        --text: #1f2937;
+                        --bg: #f4f5f7;
+                        --surface: #ffffff;
+                        --ink: #111827;
                         --muted: #6b7280;
                         --line: #e5e7eb;
+                        --soft: #f9fafb;
+                        --accent: #4f46e5;
+                        --accent-ink: #3730a3;
+                        --accent-soft: #eef2ff;
+                        --danger: #dc2626;
+                        --danger-soft: #fef2f2;
                     }
                     * {
                         box-sizing: border-box;
                     }
                     body {
                         margin: 0;
-                        font-family: -apple-system, "Segoe UI", "Malgun Gothic", Arial, sans-serif;
+                        font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Segoe UI", sans-serif;
+                        font-size: 15px;
+                        line-height: 1.55;
                         background: var(--bg);
-                        color: var(--text);
-                        line-height: 1.5;
-                    }
-                    .wrap {
-                        width: 960px;
-                        max-width: 100%;
-                        margin: 32px auto;
-                        padding: 0 16px;
-                    }
-                    .header {
-                        background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-                        color: white;
-                        padding: 24px 32px;
-                        border-radius: 16px;
-                        box-shadow: 0 4px 14px rgba(5, 150, 105, 0.25);
-                        margin-bottom: 20px;
-                    }
-                    .header h1 {
-                        margin: 0;
-                        font-size: 26px;
-                    }
-                    .header p {
-                        margin: 4px 0 0;
-                        font-size: 14px;
-                        opacity: 0.85;
-                    }
-                    .header a {
-                        color: white;
-                        text-decoration: none;
-                    }
-                    .content {
-                        display: grid;
-                        grid-template-columns: 200px 1fr;
-                        gap: 20px;
-                        align-items: start;
-                    }
-                    .menu, .body {
-                        background: white;
-                        border-radius: 16px;
-                        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
-                    }
-                    .menu {
-                        padding: 12px;
-                    }
-                    .menu a {
-                        display: block;
-                        padding: 10px 14px;
-                        margin-bottom: 4px;
-                        border-radius: 10px;
-                        color: var(--text);
-                        font-weight: 600;
-                    }
-                    .menu a:hover {
-                        background: var(--primary-soft);
-                        color: var(--primary-dark);
-                        text-decoration: none;
-                    }
-                    .menu hr {
-                        border: none;
-                        border-top: 1px solid var(--line);
-                        margin: 10px 4px;
-                    }
-                    .body {
-                        padding: 28px;
-                        min-width: 0;
-                    }
-                    .body h2 {
-                        margin: 0 0 18px;
-                        font-size: 22px;
-                    }
-                    .body h3 {
-                        margin: 28px 0 10px;
-                        font-size: 17px;
+                        color: var(--ink);
+                        -webkit-font-smoothing: antialiased;
                     }
                     a {
-                        color: var(--primary-dark);
+                        color: var(--accent-ink);
                         text-decoration: none;
                     }
                     a:hover {
                         text-decoration: underline;
                     }
+                    /* 위쪽 막대: 이름 + 메뉴 */
+                    .topbar {
+                        position: sticky;
+                        top: 0;
+                        z-index: 10;
+                        background: var(--surface);
+                        border-bottom: 1px solid var(--line);
+                    }
+                    .topbar-inner {
+                        display: flex;
+                        align-items: stretch;
+                        gap: 28px;
+                        width: 1080px;
+                        max-width: 100%;
+                        height: 60px;
+                        margin: 0 auto;
+                        padding: 0 20px;
+                    }
+                    .brand {
+                        display: flex;
+                        align-items: center;
+                        gap: 9px;
+                        color: var(--ink);
+                        font-size: 17px;
+                        font-weight: 800;
+                        letter-spacing: -0.02em;
+                        white-space: nowrap;
+                    }
+                    .brand::before {
+                        content: '';
+                        width: 12px;
+                        height: 12px;
+                        border-radius: 4px;
+                        background: var(--accent);
+                    }
+                    .brand:hover {
+                        text-decoration: none;
+                    }
+                    .menu {
+                        display: flex;
+                        align-items: stretch;
+                        gap: 2px;
+                        overflow-x: auto;
+                    }
+                    .menu a {
+                        display: flex;
+                        align-items: center;
+                        padding: 0 12px;
+                        border-bottom: 2px solid transparent;
+                        color: var(--muted);
+                        font-size: 14px;
+                        font-weight: 600;
+                        white-space: nowrap;
+                    }
+                    .menu a:hover {
+                        color: var(--ink);
+                        text-decoration: none;
+                    }
+                    .menu a[aria-current="page"] {
+                        color: var(--accent-ink);
+                        border-bottom-color: var(--accent);
+                    }
+                    .menu .sep {
+                        width: 1px;
+                        margin: 18px 8px;
+                        background: var(--line);
+                    }
+                    /* 본문 */
+                    .wrap {
+                        width: 1080px;
+                        max-width: 100%;
+                        margin: 28px auto 48px;
+                        padding: 0 20px;
+                    }
+                    .body {
+                        display: block;
+                        min-width: 0;
+                        padding: 28px 32px 32px;
+                        background: var(--surface);
+                        border: 1px solid var(--line);
+                        border-radius: 14px;
+                    }
+                    .body h2 {
+                        margin: 0 0 20px;
+                        font-size: 22px;
+                        letter-spacing: -0.02em;
+                    }
+                    .body h3 {
+                        margin: 32px 0 12px;
+                        font-size: 16px;
+                    }
+                    /* 표 */
                     .table-wrap {
                         overflow-x: auto;
+                        border: 1px solid var(--line);
+                        border-radius: 10px;
                     }
                     table {
                         width: 100%;
                         border-collapse: collapse;
+                        font-size: 14px;
                     }
                     th {
                         text-align: left;
-                        font-size: 13px;
+                        font-size: 12.5px;
+                        font-weight: 600;
                         color: var(--muted);
-                        background: #f9fafb;
+                        background: var(--soft);
                     }
                     th, td {
-                        padding: 10px 12px;
+                        padding: 10px 14px;
                         border-bottom: 1px solid var(--line);
                         white-space: nowrap;
+                    }
+                    tr:last-child td {
+                        border-bottom: none;
                     }
                     td:last-child {
                         white-space: normal;
                     }
                     tr:hover td {
-                        background: #f9fafb;
+                        background: #fafafa;
                     }
                     .num {
                         text-align: right;
                         font-variant-numeric: tabular-nums;
                     }
                     td.num {
-                        font-weight: 700;
+                        font-weight: 600;
                     }
                     .badge {
                         display: inline-block;
-                        padding: 2px 10px;
-                        border-radius: 999px;
-                        background: var(--primary-soft);
-                        color: var(--primary-dark);
-                        font-size: 13px;
+                        padding: 2px 9px;
+                        border-radius: 6px;
+                        background: #f3f4f6;
+                        color: #374151;
+                        font-size: 12.5px;
                         font-weight: 600;
                     }
                     .badge.pay {
-                        background: #e0e7ff;
-                        color: #3730a3;
+                        background: var(--accent-soft);
+                        color: var(--accent-ink);
                     }
                     .empty {
+                        padding: 28px 0;
                         color: var(--muted);
-                        padding: 24px 0;
+                        text-align: center;
                     }
+                    .bar {
+                        height: 8px;
+                        min-width: 3px;
+                        border-radius: 999px;
+                        background: var(--accent);
+                    }
+                    .bar-cell {
+                        width: 35%;
+                    }
+                    tr.over td {
+                        background: var(--danger-soft);
+                    }
+                    tr.over td.num {
+                        color: var(--danger);
+                    }
+                    .bar.over {
+                        background: var(--danger);
+                    }
+                    /* 입력 */
                     form label {
                         display: block;
-                        margin-bottom: 14px;
-                        font-size: 14px;
+                        margin-bottom: 16px;
+                        color: #374151;
+                        font-size: 13px;
                         font-weight: 600;
-                        color: var(--muted);
                     }
-                    form input[type=text], form input[type=number], form input[type=date], form select {
+                    input[type=text], input[type=number], input[type=date], input[type=month], select {
                         display: block;
                         width: 100%;
                         max-width: 420px;
+                        height: 40px;
                         margin-top: 6px;
-                        padding: 10px 12px;
+                        padding: 0 12px;
                         border: 1px solid #d1d5db;
-                        border-radius: 10px;
-                        font-size: 15px;
+                        border-radius: 8px;
+                        background: #fff;
+                        color: var(--ink);
                         font-family: inherit;
-                        color: var(--text);
-                        background: white;
+                        font-size: 15px;
                     }
-                    form input:focus, form select:focus {
+                    input:focus, select:focus {
                         outline: none;
-                        border-color: var(--primary);
-                        box-shadow: 0 0 0 3px var(--primary-soft);
-                    }
-                    .row {
-                        display: flex;
-                        gap: 8px;
-                        align-items: center;
-                        flex-wrap: wrap;
-                    }
-                    .row input {
-                        flex: 1 1 150px;
-                        width: auto !important;
-                        min-width: 0;
-                        max-width: 200px !important;
+                        border-color: var(--accent);
+                        box-shadow: 0 0 0 3px var(--accent-soft);
                     }
                     button {
-                        padding: 10px 22px;
-                        border: none;
-                        border-radius: 10px;
-                        background: var(--primary);
-                        color: white;
-                        font-size: 15px;
-                        font-weight: 700;
+                        height: 40px;
+                        padding: 0 18px;
+                        border: 1px solid transparent;
+                        border-radius: 8px;
+                        background: var(--accent);
+                        color: #fff;
+                        font-family: inherit;
+                        font-size: 14px;
+                        font-weight: 600;
                         cursor: pointer;
                     }
                     button:hover {
-                        background: var(--primary-dark);
+                        background: var(--accent-ink);
+                    }
+                    button.ghost {
+                        background: #fff;
+                        border-color: #d1d5db;
+                        color: var(--ink);
+                    }
+                    button.ghost:hover {
+                        background: var(--soft);
                     }
                     button.danger {
                         background: var(--danger);
@@ -299,18 +351,56 @@ module.exports = {
                     button.danger:hover {
                         background: #b91c1c;
                     }
+                    button.danger.ghost {
+                        background: #fff;
+                        border-color: #fecaca;
+                        color: var(--danger);
+                    }
+                    button.danger.ghost:hover {
+                        background: var(--danger-soft);
+                    }
+                    button:disabled, button:disabled:hover {
+                        background: #f3f4f6;
+                        border-color: var(--line);
+                        color: #9ca3af;
+                        cursor: not-allowed;
+                    }
+                    .row {
+                        display: flex;
+                        flex-wrap: wrap;
+                        align-items: center;
+                        gap: 8px;
+                    }
+                    .row input {
+                        flex: 1 1 150px;
+                        width: auto;
+                        max-width: 200px;
+                        margin-top: 0;
+                    }
+                    .inline {
+                        display: flex;
+                        flex-wrap: wrap;
+                        align-items: center;
+                        gap: 8px;
+                        margin: 0;
+                    }
+                    .inline input, .inline select {
+                        width: auto;
+                        max-width: 200px;
+                        margin-top: 0;
+                    }
                     .filter {
-                        background: #f9fafb;
-                        border: 1px solid var(--line);
-                        border-radius: 12px;
-                        padding: 18px 20px 20px;
-                        margin-bottom: 22px;
                         display: grid;
                         grid-template-columns: 1fr 1fr;
                         column-gap: 20px;
+                        margin-bottom: 24px;
+                        padding: 20px 20px 22px;
+                        background: var(--soft);
+                        border: 1px solid var(--line);
+                        border-radius: 12px;
                     }
                     .filter label {
-                        margin-bottom: 8px;
+                        margin-bottom: 10px;
                     }
                     .filter input[type=text], .filter input[type=number], .filter select {
                         max-width: none;
@@ -323,6 +413,31 @@ module.exports = {
                         justify-self: start;
                         margin-top: 6px;
                     }
+                    /* 소비 통계의 탭 */
+                    .tabs {
+                        display: inline-flex;
+                        gap: 4px;
+                        margin-bottom: 22px;
+                        padding: 4px;
+                        border-radius: 10px;
+                        background: #f3f4f6;
+                    }
+                    .tabs a {
+                        padding: 7px 16px;
+                        border-radius: 7px;
+                        color: var(--muted);
+                        font-size: 14px;
+                        font-weight: 600;
+                    }
+                    .tabs a:hover {
+                        color: var(--ink);
+                        text-decoration: none;
+                    }
+                    .tabs a[aria-current="page"] {
+                        background: #fff;
+                        color: var(--ink);
+                        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+                    }
                     .cards {
                         display: grid;
                         grid-template-columns: repeat(3, 1fr);
@@ -330,27 +445,19 @@ module.exports = {
                         margin-bottom: 8px;
                     }
                     .card {
-                        background: var(--primary-soft);
+                        padding: 16px 18px;
+                        border: 1px solid var(--line);
                         border-radius: 12px;
-                        padding: 14px 16px;
                     }
                     .card span {
                         display: block;
+                        margin-bottom: 4px;
+                        color: var(--muted);
                         font-size: 13px;
-                        color: var(--primary-dark);
                     }
                     .card strong {
-                        font-size: 22px;
-                        color: var(--primary-dark);
-                    }
-                    .bar {
-                        height: 10px;
-                        min-width: 4px;
-                        border-radius: 999px;
-                        background: var(--primary);
-                    }
-                    .bar-cell {
-                        width: 35%;
+                        font-size: 24px;
+                        letter-spacing: -0.02em;
                     }
                     .detail p {
                         margin: 0;
@@ -364,126 +471,158 @@ module.exports = {
                         font-size: 14px;
                     }
                     .notice {
-                        padding: 14px 16px;
+                        margin: 0 0 18px;
+                        padding: 12px 16px;
+                        border: 1px solid #fecaca;
                         border-radius: 10px;
-                        background: #fef2f2;
+                        background: var(--danger-soft);
                         color: #991b1b;
-                        margin-bottom: 18px;
-                    }
-                    .inline {
-                        display: flex;
-                        gap: 6px;
-                        align-items: center;
-                        margin: 0;
-                    }
-                    .inline input[type=text], .inline input[type=number], .inline select {
-                        margin-top: 0;
-                        padding: 6px 10px;
-                        max-width: 180px;
-                    }
-                    .inline button {
-                        padding: 6px 14px;
-                        font-size: 14px;
-                    }
-                    tr.over td {
-                        background: #fef2f2;
-                    }
-                    tr.over td.num {
-                        color: var(--danger);
-                    }
-                    .bar.over {
-                        background: var(--danger);
-                    }
-                    .insight {
-                        border: 1px solid var(--line);
-                        border-radius: 12px;
-                        padding: 16px 18px;
-                        margin-bottom: 16px;
-                    }
-                    .insight h3 {
-                        margin: 0 0 10px;
-                    }
-                    .insight h4 {
-                        margin: 14px 0 6px;
-                        font-size: 15px;
-                    }
-                    pre.sql {
-                        background: #0f172a;
-                        color: #e2e8f0;
-                        border-radius: 10px;
-                        padding: 12px 14px;
-                        font-size: 13px;
-                        overflow-x: auto;
-                        white-space: pre;
-                    }
-                    pre.sql.wrap {
-                        white-space: pre-wrap;
-                        word-break: break-all;
                     }
                     .muted {
                         color: var(--muted);
                     }
+                    /* 자동 분석 카드 */
+                    .insight {
+                        margin-bottom: 16px;
+                        padding: 20px 22px;
+                        border: 1px solid var(--line);
+                        border-radius: 12px;
+                    }
+                    .insight h3 {
+                        margin: 0 0 12px;
+                    }
+                    .insight h4 {
+                        margin: 16px 0 8px;
+                        color: var(--muted);
+                        font-size: 14px;
+                    }
+                    pre.sql {
+                        margin: 12px 0 0;
+                        padding: 14px 16px;
+                        border-radius: 8px;
+                        background: #0f172a;
+                        color: #e2e8f0;
+                        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+                        font-size: 12.5px;
+                        white-space: pre;
+                        overflow-x: auto;
+                    }
+                    /* 카테고리 관리 */
+                    .manage {
+                        display: grid;
+                        grid-template-columns: 1fr 1fr;
+                        gap: 20px;
+                    }
+                    .panel {
+                        padding: 18px 20px;
+                        border: 1px solid var(--line);
+                        border-radius: 12px;
+                    }
+                    .body .panel h3 {
+                        margin: 0 0 8px;
+                        font-size: 15px;
+                    }
+                    .panel.merge {
+                        margin-top: 20px;
+                    }
+                    .items {
+                        margin: 0;
+                        padding: 0;
+                        list-style: none;
+                    }
+                    .items li {
+                        display: flex;
+                        align-items: center;
+                        gap: 8px;
+                        padding: 10px 0;
+                        border-bottom: 1px solid var(--line);
+                    }
+                    .items li:last-child {
+                        border-bottom: none;
+                    }
+                    .items form {
+                        margin: 0;
+                    }
+                    .items .rename {
+                        display: flex;
+                        flex: 1;
+                        gap: 6px;
+                        min-width: 0;
+                    }
+                    .items input[type=text] {
+                        flex: 1;
+                        min-width: 0;
+                        max-width: none;
+                        height: 36px;
+                        margin-top: 0;
+                    }
+                    .items button {
+                        height: 36px;
+                        padding: 0 12px;
+                    }
+                    .items .usage {
+                        color: var(--muted);
+                        font-size: 12.5px;
+                        white-space: nowrap;
+                    }
+                    .arrow {
+                        color: var(--muted);
+                        font-weight: 700;
+                    }
                     @media (max-width: 760px) {
+                        .topbar-inner {
+                            flex-direction: column;
+                            gap: 0;
+                            height: auto;
+                            padding: 10px 16px 0;
+                        }
+                        .menu a {
+                            padding: 12px 10px;
+                        }
                         .wrap {
-                            margin: 16px auto;
-                        }
-                        .header {
-                            padding: 18px 20px;
-                        }
-                        .content {
-                            grid-template-columns: 1fr;
-                        }
-                        .menu {
-                            display: flex;
-                            flex-wrap: wrap;
-                            gap: 4px;
-                        }
-                        .menu hr {
-                            display: none;
+                            margin: 16px auto 32px;
+                            padding: 0 12px;
                         }
                         .body {
                             padding: 18px;
                         }
-                        .cards {
-                            grid-template-columns: 1fr;
-                        }
-                        .filter {
+                        .cards, .filter, .manage {
                             grid-template-columns: 1fr;
                         }
                     }
                 </style>
             </head>
             <body>
+                <header class="topbar">
+                    <div class="topbar-inner">
+                        <a class="brand" href="/">소비 통계 가계부</a>
+                        <nav class="menu">${menu}</nav>
+                    </div>
+                </header>
                 <div class="wrap">
-                    <div class="header">
-                        <h1><a href="/">소비 통계 가계부</a></h1>
-                        <p>용돈 지출을 카테고리·결제수단과 함께 기록하고 통계로 확인해요</p>
-                    </div>
-                    <div class="content">
-                        <div class="menu">
-                            ${menu}
-                        </div>
-                        <div class="body">
-                            ${body}
-                        </div>
-                    </div>
+                    <main class="body">
+                        ${body}
+                    </main>
                 </div>
             </body>
             </html>
         `;
     },
-    menu(id) {
-        let result = '<a href="/">지출 목록</a>';
-        result += '<a href="/create">지출 등록</a>';
-        result += '<a href="/search">조건별 조회</a>';
-        result += '<a href="/stats">소비 통계</a>';
-        result += '<a href="/budget">예산</a>';
-        result += '<a href="/insights">자동 분석</a>';
-        result += '<a href="/category">카테고리 관리</a>';
+    // 메뉴. 지금 보고 있는 화면(path)의 링크에 aria-current 를 단다.
+    menu(id, path) {
+        const items = [['/', '지출 목록'], ['/create', '지출 등록'], ['/search', '조건별 조회'], ['/stats', '소비 통계'],
+            ['/budget', '예산'], ['/insights', '자동 분석'], ['/category', '카테고리 관리']];
         if (id) {
-            result += '<hr>';
-            result += `<a href="/update/${id}">이 지출 수정</a>`;
-            result += `<a href="/delete/${id}">이 지출 삭제</a>`;
+            items.push(null, [`/update/${id}`, '이 지출 수정'], [`/delete/${id}`, '이 지출 삭제']);
+        }
+        let result = '';
+        for (let i = 0; i < items.length; i++) {
+            if (items[i] === null) {
+                result += '<span class="sep"></span>';
+                continue;
+            }
+            const [href, name] = items[i];
+            result += `<a href="${href}"${href === path ? ' aria-current="page"' : ''}>${name}</a>`;
         }
         return result;
     },
@@ -786,71 +925,65 @@ module.exports = {
         return `<p class="notice">${message}</p>`;
     },
     // [업그레이드] 2회: 카테고리·결제수단 관리
+    //   지출이 있는 항목은 삭제 단추를 꺼 둔다. 요청이 직접 들어와도 외래키(RESTRICT)가 한 번 더 막는다.
     category(categories, payments) {
-        function renameForm(kind, row) {
-            return `<form action="/category/rename" method="post" class="inline">
-                <input type="hidden" name="kind" value="${kind}">
-                <input type="hidden" name="id" value="${row.id}">
-                <input type="text" name="name" maxlength="20" value="${row.name}">
-                <button type="submit">이름 변경</button>
-            </form>`;
+        function item(kind, row, usage) {
+            const used = Number(row.cnt) > 0;
+            return `<li>
+                <form action="/category/rename" method="post" class="rename">
+                    <input type="hidden" name="kind" value="${kind}">
+                    <input type="hidden" name="id" value="${row.id}">
+                    <input type="text" name="name" maxlength="20" value="${row.name}">
+                    <button type="submit" class="ghost">저장</button>
+                </form>
+                <span class="usage">${usage}</span>
+                <form action="/category/delete" method="post" onsubmit="return confirm('이 항목을 삭제할까요?')">
+                    <input type="hidden" name="kind" value="${kind}">
+                    <input type="hidden" name="id" value="${row.id}">
+                    <button type="submit" class="danger ghost"${used ? ' disabled title="지출이 있어 삭제할 수 없습니다"' : ''}>삭제</button>
+                </form>
+            </li>`;
         }
-        function deleteForm(kind, row) {
-            return `<form action="/category/delete" method="post" class="inline">
-                <input type="hidden" name="kind" value="${kind}">
-                <input type="hidden" name="id" value="${row.id}">
-                <button type="submit" class="danger">삭제</button>
-            </form>`;
+        function addItem(kind, placeholder) {
+            return `<li>
+                <form action="/category/add" method="post" class="rename">
+                    <input type="hidden" name="kind" value="${kind}">
+                    <input type="text" name="name" maxlength="20" placeholder="${placeholder}">
+                    <button type="submit">추가</button>
+                </form>
+            </li>`;
         }
-        function addForm(kind) {
-            return `<form action="/category/add" method="post" class="inline">
-                <input type="hidden" name="kind" value="${kind}">
-                <input type="text" name="name" maxlength="20" placeholder="새 이름">
-                <button type="submit">추가</button>
-            </form>`;
-        }
-        let categoryRows = '';
+        let categoryItems = '';
         for (let i = 0; i < categories.length; i++) {
             const c = categories[i];
-            categoryRows += `<tr>
-                <td>${renameForm('category', c)}</td>
-                <td class="num">${c.cnt}건</td>
-                <td class="num">${c.budgets}개</td>
-                <td>${deleteForm('category', c)}</td>
-            </tr>`;
+            categoryItems += item('category', c, `지출 ${c.cnt}건 · 예산 ${c.budgets}개`);
         }
-        let paymentRows = '';
+        let paymentItems = '';
         for (let i = 0; i < payments.length; i++) {
             const p = payments[i];
-            paymentRows += `<tr>
-                <td>${renameForm('payment', p)}</td>
-                <td class="num">${p.cnt}건</td>
-                <td>${deleteForm('payment', p)}</td>
-            </tr>`;
+            paymentItems += item('payment', p, `지출 ${p.cnt}건`);
         }
         return `
             <h2>카테고리 관리</h2>
-            <p class="muted">지출이 있는 항목은 삭제할 수 없습니다(외래키 RESTRICT). 지출이 없는 카테고리를 삭제하면 그 예산도 함께 지워집니다(외래키 CASCADE).</p>
-            <h3>카테고리</h3>
-            <div class="table-wrap"><table>
-                <tr><th>이름</th><th class="num">지출</th><th class="num">예산</th><th></th></tr>
-                ${categoryRows}
-            </table></div>
-            ${addForm('category')}
-            <h3>카테고리 합치기</h3>
-            <form action="/category/merge" method="post" class="inline">
-                <select name="from">${makeOptions(categories, null, null)}</select>
-                <span>을(를)</span>
-                <select name="to">${makeOptions(categories, null, null)}</select>
-                <span>(으)로</span>
-                <button type="submit">합치기</button>
-            </form>
-            <h3>결제수단</h3>
-            <div class="table-wrap"><table>
-                <tr><th>이름</th><th class="num">지출</th><th></th></tr>
-                ${paymentRows}
-            </table></div>
-            ${addForm('payment')}
+            <div class="manage">
+                <section class="panel">
+                    <h3>카테고리</h3>
+                    <ul class="items">${categoryItems}${addItem('category', '새 카테고리')}</ul>
+                </section>
+                <section class="panel">
+                    <h3>결제수단</h3>
+                    <ul class="items">${paymentItems}${addItem('payment', '새 결제수단')}</ul>
+                </section>
+            </div>
+            <section class="panel merge">
+                <h3>카테고리 합치기</h3>
+                <form action="/category/merge" method="post" class="inline" onsubmit="return confirm('합치면 되돌릴 수 없습니다. 합칠까요?')">
+                    <select name="from">${makeOptions(categories, null, null)}</select>
+                    <span class="arrow">→</span>
+                    <select name="to">${makeOptions(categories, null, null)}</select>
+                    <button type="submit">합치기</button>
+                </form>
+            </section>
         `;
     }
 };
