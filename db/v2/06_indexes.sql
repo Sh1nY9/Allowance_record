@@ -10,5 +10,7 @@ CREATE INDEX idx_expense_date ON expense (spent_date);
 CREATE INDEX idx_expense_category_date ON expense (category_no, spent_date);
 
 -- (memo) 는 만들지 않는다: 앱의 메모 검색은 LIKE '%…%' 라서 인덱스로 범위를 좁힐 수 없다
---   (실험 Q4 130.1 → 104.7 ms 는 인덱스 전체를 훑은 것이고, '버스%' 처럼 앞이 정해진 Q5 만 13.5 ms).
+--   실험 Q4 는 메모 인덱스가 있어도 인덱스 전체를 훑을 뿐이라 105~130 ms 로 인덱스 없을 때와 차이가 없었고
+--   (버퍼 풀 128MB 에서 1103.0 → 105.2 ms 로 빨라진 것은 표가 메모리에 다 안 들어갔기 때문이다),
+--   '버스%' 처럼 앞이 정해진 Q5 만 90.5 → 13.5 ms 로 좁혀졌다.
 --   인덱스가 늘면 입력이 느려진다: 1만 건 INSERT 가 인덱스 0개 53.9 ms → 3개 215.0 ms.

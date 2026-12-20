@@ -1,0 +1,169 @@
+/* 보고서 PDF 용 스타일 (A4, 헤드리스 Chrome 으로 인쇄) */
+@page {
+    size: A4;
+    margin: 18mm 17mm 20mm 17mm;
+}
+
+html {
+    font-family: 'Noto Sans KR', sans-serif;
+    font-size: 10pt;
+    line-height: 1.65;
+    color: #1f2933;
+}
+
+body {
+    margin: 0;
+}
+
+/* 표지 */
+.cover {
+    height: 240mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    break-after: page;
+}
+
+.cover h1 {
+    font-size: 30pt;
+    line-height: 1.2;
+    margin: 0 0 4mm;
+    color: #047857;
+    border: none;
+}
+
+.cover .subtitle {
+    font-size: 15pt;
+    margin: 0 0 22mm;
+    color: #334155;
+}
+
+.cover .meta {
+    font-size: 11pt;
+    line-height: 2;
+    color: #334155;
+}
+
+h1 {
+    font-size: 18pt;
+}
+
+h2 {
+    font-size: 16pt;
+    color: #047857;
+    border-bottom: 2px solid #047857;
+    padding-bottom: 2mm;
+    margin: 0 0 5mm;
+    break-before: page;
+    break-after: avoid;
+}
+
+h3 {
+    font-size: 12.5pt;
+    margin: 7mm 0 2.5mm;
+    break-after: avoid;
+}
+
+h4 {
+    font-size: 10.5pt;
+    margin: 5mm 0 2mm;
+    break-after: avoid;
+}
+
+p, li {
+    orphans: 3;
+    widows: 3;
+}
+
+ul, ol {
+    padding-left: 6mm;
+}
+
+code {
+    font-family: 'DejaVu Sans Mono', 'Noto Sans KR', monospace;
+    font-size: 8.6pt;
+    background: #f1f5f9;
+    padding: 0 1mm;
+    border-radius: 1mm;
+}
+
+pre {
+    font-family: 'DejaVu Sans Mono', 'Noto Sans KR', monospace;
+    font-size: 8.2pt;
+    line-height: 1.5;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-left: 3px solid #10b981;
+    padding: 3mm 4mm;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    break-inside: avoid;
+}
+
+pre code {
+    background: none;
+    padding: 0;
+    font-size: inherit;
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 8.8pt;
+    line-height: 1.45;
+    margin: 3mm 0 4mm;
+    break-inside: avoid;
+}
+
+th, td {
+    border: 1px solid #cbd5e1;
+    padding: 1.4mm 2mm;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+th {
+    background: #ecfdf5;
+    font-weight: 700;
+}
+
+figure {
+    margin: 4mm 0 5mm;
+    break-inside: avoid;
+    text-align: center;
+}
+
+figure img {
+    display: block;
+    margin: 0 auto;
+    max-width: 100%;
+    max-height: 205mm;
+    border: 1px solid #e2e8f0;
+}
+
+figure.half img {
+    max-width: 70%;
+}
+
+figcaption {
+    font-size: 8.8pt;
+    color: #475569;
+    margin-top: 1.5mm;
+}
+
+blockquote {
+    margin: 3mm 0;
+    padding: 2mm 4mm;
+    border-left: 3px solid #94a3b8;
+    background: #f8fafc;
+    color: #334155;
+}
+
+blockquote p {
+    margin: 0;
+}
+
+.note {
+    font-size: 8.8pt;
+    color: #475569;
+}

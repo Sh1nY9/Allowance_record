@@ -70,6 +70,21 @@ test('DB 구조 화면은 읽기 계정으로 읽는다', async () => {
     assert.doesNotMatch(body, /daa_app/);
 });
 
+test('DB 구조 화면의 권한은 이 DB 와 전역(*.*) 줄만 (다른 DB 의 권한은 보이지 않는다)', async () => {
+    const root = await h.rootConn(DB);
+    const other = 'allowance_t_zz_other';
+    try {
+        await root.query(`GRANT SELECT ON \`${other}\`.* TO 'daa_reader'@'127.0.0.1'`);
+        const { body } = await h.get(app.url + '/schema');
+        assert.ok(!body.includes(other), '다른 DB 의 권한이 보인다');
+        assert.match(body, /GRANT USAGE ON \*\.\* TO `daa_reader`@`127\.0\.0\.1`/);
+        assert.match(body, /GRANT SELECT, SHOW VIEW ON `allowance_t_l6`\.\*/);
+    } finally {
+        await root.query(`REVOKE SELECT ON \`${other}\`.* FROM 'daa_reader'@'127.0.0.1'`);
+        await root.end();
+    }
+});
+
 test('GRANT → SHOW GRANTS → REVOKE 시연 스크립트', () => {
     const r = spawnSync('bash', [path.join(h.ROOT, 'scripts/demo-revoke.sh'), DB], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);

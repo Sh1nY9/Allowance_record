@@ -667,6 +667,13 @@ const schemaQueries = [
 app.get('/schema', (req, res) => {
     runAll(reader, schemaQueries, function (err, results) {
         if (err) return dbError(res, err);
+        // SHOW GRANTS 는 그 계정이 받은 권한을 DB 를 가리지 않고 모두 돌려준다.
+        // 이 화면은 이 DB 를 보여 주므로 전역(*.*) 줄과 이 DB 의 줄만 남긴다.
+        const dbName = process.env.DB_NAME || 'allowance_record';
+        results[5] = results[5].filter((row) => {
+            const text = Object.values(row)[0];
+            return text.includes(' ON *.* ') || text.includes(' ON `' + dbName + '`.');
+        });
         const baseTables = results[0].filter((t) => t.TABLE_TYPE === 'BASE TABLE').map((t) => t.TABLE_NAME);
         // 표마다 SHOW CREATE TABLE (표 이름은 위 information_schema 결과에서만 온다)
         const creates = baseTables.map((name) => ['show create table `' + name + '`']);
