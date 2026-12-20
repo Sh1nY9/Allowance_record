@@ -8,7 +8,7 @@ MySQL (allowance DB)
    │  ① analysis.sql 의 6단계를 정해진 순서대로 실행 (읽기 전용 계정 analyzer)
    ▼
 analyzer.py ── 단계별 결과 표 6개와 실행 시간(ms)을 모음
-   │  ② Claude API 호출 1번 (모델 claude-opus-5-5)
+   │  ② Claude API 호출 1번 (모델 claude-sonnet-5-5)
    ▼
 Claude ── 표만 근거로 한국어 레포트 작성
    │  ③ 저장 / 웹 화면에 표시
@@ -111,7 +111,7 @@ export ANTHROPIC_API_KEY='...'               # 또는 ant auth login
 | 항목 | 값 |
 |---|---|
 | SDK | Python `anthropic`, `client.beta.messages.create` |
-| 모델 | `claude-opus-5-5`, `max_tokens` 16000, `output_config` effort medium |
+| 모델 | `claude-sonnet-5-5`, `max_tokens` 16000, `output_config` effort medium |
 | 거절 대비 | `betas=["server-side-fallback-2026-07-01"]`, `fallbacks="default"`: 안전 분류기가 거절하면 서버가 다른 모델로 다시 시도 |
 | 응답 처리 | `stop_reason` 이 `refusal` 이면 안내 후 종료, `max_tokens` 면 끊겼다고 표시, text 블록만 이어 붙임 |
 

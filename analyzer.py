@@ -32,7 +32,7 @@ DEFAULT_OUT = HERE / "DB-분석-레포트.md"
 MAX_ROWS = 200
 
 # Claude API 호출 설정 (계획서 7.1)
-MODEL = "claude-opus-5-5"
+MODEL = "claude-sonnet-5-5"
 MAX_TOKENS = 16000
 EFFORT = "medium"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
