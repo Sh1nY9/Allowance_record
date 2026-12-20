@@ -1,5 +1,7 @@
 // 기준선: 수행평가 판(v1)이 발표 때 화면과 같은 수치를 내는가, 원본 기능이 그대로 도는가.
 // (금액 표기는 업그레이드의 천 단위 쉼표를 따른다. 숫자 자체는 발표 화면 그대로.)
+// 수행평가 시드 위에 v2 마이그레이션을 모두 얹은 DB 에서 돈다: 업그레이드한 앱이 원본 수치·기능을 지키는지 본다.
+// (수행평가 판 그 자체는 첫 커밋에 있고, scripts/db.sh setup <db> v1 로 그 DB 를 만들 수 있다.)
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const h = require('./helpers');
@@ -9,8 +11,8 @@ const PORT = 3101;
 let app;
 
 before(async () => {
-    h.setupDb(DB, 'v1');
-    app = await h.startApp(DB, PORT, { as: 'root' });
+    h.setupDb(DB, 'all');
+    app = await h.startApp(DB, PORT);
 });
 
 after(async () => {

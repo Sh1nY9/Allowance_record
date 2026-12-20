@@ -32,10 +32,10 @@ app.use(express.urlencoded({ extended: true }));
 //   붙인다. 목록·상세·조회에서 같은 JOIN 쿼리를 매번 쓰지 않아도 된다. 수업에서는 query 안에 SQL을
 //   바로 썼다.
 //   결과: 목록·상세·조회가 같은 listSql을 쓰므로, 쿼리를 한 곳만 고치면 된다.
-const listSql = `select e.id, e.spent_date, c.name as category, p.name as payment, e.amount, e.memo
-    from expense e
-    join category c on e.category_no = c.id
-    join payment p on e.payment_no = p.id`;
+// [업그레이드] 5회 뷰: 이 JOIN 은 이제 DB 의 뷰 v_expense 에 있다(db/v2/04_views.sql).
+//   뒤에 붙이는 where 조건이 e.id, e.spent_date 처럼 쓰므로 뷰에도 별칭 e 를 붙인다.
+const listSql = `select e.id, e.spent_date, e.category, e.payment, e.amount, e.memo
+    from v_expense e`;
 
 function menu(id) {
     return template.menu(id);
