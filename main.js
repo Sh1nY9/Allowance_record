@@ -1,0 +1,269 @@
+const express = require('express');
+const app = express();
+const port = process.env.PORT || 3000;
+const template = require('./template');
+const sanitizeHtml = require('sanitize-html');
+const mysql      = require('mysql2');
+const db = mysql.createConnection({
+  // 접속 정보는 환경 변수로 받는다(원본은 배포용 DB 주소가 여기에 적혀 있었다). 기본값은 이 컴퓨터의 MySQL.
+  host     : process.env.DB_HOST || '127.0.0.1',
+  user     : process.env.DB_USER,
+  password : process.env.DB_PASSWORD,
+  database : process.env.DB_NAME || 'allowance_record',
+  port : Number(process.env.DB_PORT || 3307),
+  // [추가 학습/변경] 4. dateStrings: true
+  //   createConnection의 옵션이다. 기본값에서는 DATE가 날짜 객체로 와서 시간대까지 붙은 긴 문장으로
+  //   찍힌다. true로 두면 DB의 날짜를 문자열 그대로 받아 화면과 날짜 입력칸에 바로 쓴다.
+  //   결과: 수정 화면의 날짜 입력칸에 2026-09-01이 그대로 채워진다.
+  dateStrings : true,
+  ssl : process.env.DB_SSL === '1' ? { rejectUnauthorized: false } : undefined
+});
+db.connect();
+
+app.use(express.urlencoded({ extended: true }));
+
+// [생성형 AI 활용]
+// 목록, 상세, 조건별 조회에서 같이 쓰는 JOIN 쿼리 (expense + category + payment)
+// [추가 학습/변경] 3. listSql 변수
+//   공통 부분(select … join)을 변수에 저장하고, 쓸 때마다 문자열 뒤에 ' where …'를 이어
+//   붙인다. 목록·상세·조회에서 같은 JOIN 쿼리를 매번 쓰지 않아도 된다. 수업에서는 query 안에 SQL을
+//   바로 썼다.
+//   결과: 목록·상세·조회가 같은 listSql을 쓰므로, 쿼리를 한 곳만 고치면 된다.
+const listSql = `select e.id, e.spent_date, c.name as category, p.name as payment, e.amount, e.memo
+    from expense e
+    join category c on e.category_no = c.id
+    join payment p on e.payment_no = p.id`;
+
+function menu(id) {
+    return template.menu(id);
+}
+
+// [생성형 AI 활용]
+function clean(text) {
+    // [추가 학습/변경] 7. replaceAll()
+    //   문자열 안에서 찾을 글자를 모두 한꺼번에 바꾼다. sanitizeHtml은 큰따옴표를 바꾸지 않아
+    //   value="…"가 깨지므로, 큰따옴표가 여러 개여도 전부 &quot;로 바꾼다.
+    //   결과: 입력칸에는 큰따옴표가 정상적으로 표시되고, 따옴표로 속성을 끼워 넣는 입력도 막힌다.
+    return sanitizeHtml(text).replaceAll('"', '&quot;');
+}
+
+// [생성형 AI 활용]
+// 등록, 수정에서 입력값을 검사하고 정리해서 돌려줌. 잘못된 입력이면 null
+// [추가 학습/변경] 8. 객체 단축 표기
+//   객체 안에 변수 이름만 쓰면 이름과 값이 같은 항목이 된다. readExpense가 값 다섯 개를 이름을 두 번
+//   쓰지 않고 돌려주고, 부르는 쪽은 e.amount처럼 꺼내 쓴다.
+//   결과: 날짜나 금액이 잘못되면 객체 대신 null을 돌려주고, 등록·수정 라우트가 400 응답을 보낸다.
+function readExpense(body) {
+    const spentDate = clean(body.spent_date);
+    const amount = Number(body.amount);
+    const memo = body.memo === '' ? null : clean(body.memo);
+    const categoryNo = Number(body.category_no);
+    const paymentNo = Number(body.payment_no);
+    if (spentDate === '' || !Number.isInteger(amount) || amount <= 0) {
+        return null;
+    }
+    return { spentDate, amount, memo, categoryNo, paymentNo };
+}
+
+app.get('/', (req, res) => {
+    // [추가 학습/변경] 2. ORDER BY … DESC
+    //   DESC는 큰 값이 먼저 오는 내림차순이다. 기준을 쉼표로 두 개 써서 날짜가 큰 순으로 정렬하고, 날짜가
+    //   같으면 id가 큰(나중에 등록한) 지출이 먼저 온다.
+    //   결과: 최근 날짜의 지출이 목록 맨 위에 나타난다.
+    db.query(listSql + ' order by e.spent_date desc, e.id desc', function (err, expenses) {
+        if (err) throw err;
+        res.send(template.html(menu(null), template.list(expenses)));
+    });
+});
+
+app.get('/create', (req, res) => {
+    db.query('SELECT * FROM category', function (err, categories) {
+        if (err) throw err;
+        db.query('SELECT * FROM payment', function (err, payments) {
+            if (err) throw err;
+            res.send(template.html(menu(null), template.create(categories, payments)));
+        });
+    });
+});
+
+app.post('/create', (req, res) => {
+    const e = readExpense(req.body);
+    if (e === null) { return res.status(400).send('날짜와 금액(1 이상의 정수)을 입력하세요.'); }
+    db.query(
+        'insert into expense (category_no, payment_no, amount, memo, spent_date) values (?, ?, ?, ?, ?)',
+        [e.categoryNo, e.paymentNo, e.amount, e.memo, e.spentDate], function (err, results) {
+        if (err) throw err;
+        res.redirect('/');
+    });
+});
+
+app.get('/update/:id', (req, res) => {
+    const id = Number(req.params.id);
+    db.query('select * from expense where id=?', [id], function (err, results) {
+        if (err) throw err;
+        if (results.length === 0) { return res.status(404).send('404 Not Found'); }
+        const expense = results[0];
+        db.query('SELECT * FROM category', function (err, categories) {
+            if (err) throw err;
+            db.query('SELECT * FROM payment', function (err, payments) {
+                if (err) throw err;
+                res.send(template.html(menu(id), template.update(expense, categories, payments)));
+            });
+        });
+    });
+});
+
+app.post('/update', (req, res) => {
+    const id = Number(req.body.id);
+    const e = readExpense(req.body);
+    if (e === null) { return res.status(400).send('날짜와 금액(1 이상의 정수)을 입력하세요.'); }
+    db.query(
+        'update expense set category_no=?, payment_no=?, amount=?, memo=?, spent_date=? where id=?',
+        [e.categoryNo, e.paymentNo, e.amount, e.memo, e.spentDate, id], function (err, results) {
+        if (err) throw err;
+        res.redirect(`/${id}`);
+    });
+});
+
+app.get('/delete/:id', (req, res) => {
+    const id = Number(req.params.id);
+    db.query(listSql + ' where e.id = ?', [id], function (err, results) {
+        if (err) throw err;
+        if (results.length === 0) { return res.status(404).send('404 Not Found'); }
+        res.send(template.html(menu(id), template.delete(results[0])));
+    });
+});
+
+app.post('/delete', (req, res) => {
+    const id = Number(req.body.id);
+    db.query('delete from expense where id =?', [id], function (err, results) {
+        if (err) throw err;
+        res.redirect('/');
+    });
+});
+
+// [생성형 AI 활용]
+// 조건별 지출 조회 (기능 3)
+app.get('/search', (req, res) => {
+    // [추가 학습/변경] 5. const q = { … }
+    //   req.query의 값을 객체 하나에 담는다. 조회 조건이 다섯 개라 따로 다루면 길어지는데, 이 q로 SQL
+    //   조건을 만들고 같은 q를 화면 함수에 넘겨 입력칸에 조건을 다시 채운다.
+    //   결과: 조회한 뒤에도 입력칸에 방금 넣은 조건이 그대로 남아 있다.
+    const q = {
+        category_no : req.query.category_no || '',
+        payment_no : req.query.payment_no || '',
+        start : clean(req.query.start || ''),
+        end : clean(req.query.end || ''),
+        memo : clean(req.query.memo || '')
+    };
+    // [추가 학습/변경] 6. values.push()
+    //   조건 문장을 붙일 때마다 같은 순서로 값을 배열 끝에 push한다. 입력한 조건만 붙이므로 ?에 들어갈 값의
+    //   개수가 요청마다 다르고, 마지막에 db.query(sql, values)로 넘기면 ?가 순서대로 채워진다.
+    //   결과: 값을 SQL 문자열에 이어 붙이지 않아 SQL 주입을 막고, 조건 개수가 달라도 같은 코드가 동작한다.
+    let sql = listSql + ' where 1=1';
+    const values = [];
+    if (q.category_no !== '') {
+        sql += ' and e.category_no = ?';
+        values.push(Number(q.category_no));
+    }
+    if (q.payment_no !== '') {
+        sql += ' and e.payment_no = ?';
+        values.push(Number(q.payment_no));
+    }
+    if (q.start !== '') {
+        sql += ' and e.spent_date >= ?';
+        values.push(q.start);
+    }
+    if (q.end !== '') {
+        sql += ' and e.spent_date <= ?';
+        values.push(q.end);
+    }
+    if (q.memo !== '') {
+        sql += ' and e.memo like ?';
+        values.push('%' + q.memo + '%');
+    }
+    sql += ' order by e.spent_date desc, e.id desc';
+    db.query(sql, values, function (err, expenses) {
+        if (err) throw err;
+        db.query('SELECT * FROM category', function (err, categories) {
+            if (err) throw err;
+            db.query('SELECT * FROM payment', function (err, payments) {
+                if (err) throw err;
+                res.send(template.html(menu(null), template.search(categories, payments, expenses, q)));
+            });
+        });
+    });
+});
+
+// [생성형 AI 활용]
+// 소비 통계 (기능 5)
+app.get('/stats', (req, res) => {
+    const q = {
+        start : clean(req.query.start || ''),
+        end : clean(req.query.end || ''),
+        payment_no : req.query.payment_no || '',
+        min : clean(req.query.min || '')
+    };
+    // 기간 조건 (카테고리별, 결제수단별 집계에 모두 사용)
+    let dateWhere = ' where 1=1';
+    const dateValues = [];
+    if (q.start !== '') {
+        dateWhere += ' and e.spent_date >= ?';
+        dateValues.push(q.start);
+    }
+    if (q.end !== '') {
+        dateWhere += ' and e.spent_date <= ?';
+        dateValues.push(q.end);
+    }
+    // 카테고리별 집계: 결제수단 조건과 HAVING(합계 이상) 조건을 추가로 붙임
+    // [추가 학습/변경] 1. ROUND(AVG(amount))
+    //   AVG가 평균을 구하고 ROUND가 소수 첫째 자리에서 반올림해 정수로 돌려준다. 평균이 4750.333…처럼
+    //   길게 나오는 것을 막아, 카테고리별 통계 표에서 읽기 쉽다.
+    //   결과: 카테고리별 통계의 평균 열이 4750처럼 정수로 표시된다.
+    let categorySql = `select c.name, count(*) as cnt, sum(e.amount) as total, round(avg(e.amount)) as average
+        from expense e
+        join category c on e.category_no = c.id
+        join payment p on e.payment_no = p.id` + dateWhere;
+    const categoryValues = [];
+    for (let i = 0; i < dateValues.length; i++) {
+        categoryValues.push(dateValues[i]);
+    }
+    if (q.payment_no !== '') {
+        categorySql += ' and p.id = ?';
+        categoryValues.push(Number(q.payment_no));
+    }
+    categorySql += ' group by c.id, c.name';
+    if (q.min !== '') {
+        categorySql += ' having sum(e.amount) >= ?';
+        categoryValues.push(Number(q.min));
+    }
+    categorySql += ' order by total desc';
+    // 결제수단별 집계: 기간만 적용
+    const paymentSql = `select p.name, count(*) as cnt, sum(e.amount) as total
+        from expense e
+        join payment p on e.payment_no = p.id` + dateWhere + ' group by p.id, p.name order by total desc';
+    db.query(categorySql, categoryValues, function (err, byCategory) {
+        if (err) throw err;
+        db.query(paymentSql, dateValues, function (err, byPayment) {
+            if (err) throw err;
+            db.query('SELECT * FROM payment', function (err, payments) {
+                if (err) throw err;
+                res.send(template.html(menu(null), template.stats(payments, byCategory, byPayment, q)));
+            });
+        });
+    });
+});
+
+app.get('/:id', (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) { return res.status(404).send('404 Not Found'); }
+    db.query(listSql + ' where e.id = ?', [id], function (err, results) {
+        if (err) throw err;
+        if (results.length === 0) { return res.status(404).send('404 Not Found'); }
+        res.send(template.html(menu(id), template.read(results[0])));
+    });
+});
+
+app.listen(port, () => {
+    console.log(`server running on PORT ${port}`);
+});

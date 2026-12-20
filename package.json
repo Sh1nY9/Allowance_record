@@ -1,0 +1,15 @@
+{
+  "name": "allowance-record",
+  "private": true,
+  "description": "소비 통계 가계부: 수행평가 판을 수업 1~6회 내용으로 키운 것",
+  "main": "main.js",
+  "scripts": {
+    "start": "node main.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "express": "^5",
+    "mysql2": "^3",
+    "sanitize-html": "2.17.5"
+  }
+}

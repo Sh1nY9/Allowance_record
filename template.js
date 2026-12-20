@@ -1,0 +1,525 @@
+// [생성형 AI 활용]
+// [추가 학습/변경] 9. makeOptions · makeList
+//   배열을 for로 한 칸씩 돌며 result +=로 HTML을 이어 붙이고 돌려준다. 선택 목록과 지출 표가 여러
+//   화면에서 반복되어 함수로 묶었고, 수업의 문자열 이어 붙이기와 같은 방식이다.
+//   결과: id가 선택값과 같은 항목에 selected가 붙어, 수정 화면을 열면 기존 값이 미리 선택된다.
+//   makeList는 결과가 없으면 안내 문장을 보여 준다.
+function makeOptions(rows, selected, emptyText) {
+    let result = '';
+    if (emptyText) {
+        result += `<option value="">${emptyText}</option>`;
+    }
+    for (let i = 0; i < rows.length; i++) {
+        result += `
+            <option value="${rows[i].id}"
+                ${rows[i].id == selected ? 'selected' : ''}>
+                ${rows[i].name}
+            </option>
+        `;
+    }
+    return result;
+}
+// [생성형 AI 활용]
+// [추가 학습/변경] 9. makeOptions · makeList
+//   배열을 for로 한 칸씩 돌며 result +=로 HTML을 이어 붙이고 돌려준다. 선택 목록과 지출 표가 여러
+//   화면에서 반복되어 함수로 묶었고, 수업의 문자열 이어 붙이기와 같은 방식이다.
+//   결과: id가 선택값과 같은 항목에 selected가 붙어, 수정 화면을 열면 기존 값이 미리 선택된다.
+//   makeList는 결과가 없으면 안내 문장을 보여 준다.
+function makeList(expenses) {
+    if (expenses.length === 0) {
+        return '<p class="empty">조건에 맞는 지출이 없습니다.</p>';
+    }
+    let result = `<div class="table-wrap"><table>
+        <tr><th>날짜</th><th>카테고리</th><th>결제수단</th><th class="num">금액</th><th>메모</th></tr>`;
+    for (let i = 0; i < expenses.length; i++) {
+        result += `
+            <tr>
+                <td><a href="/${expenses[i].id}">${expenses[i].spent_date}</a></td>
+                <td><span class="badge">${expenses[i].category}</span></td>
+                <td><span class="badge pay">${expenses[i].payment}</span></td>
+                <td class="num">${expenses[i].amount}원</td>
+                <td>${expenses[i].memo ?? ''}</td>
+            </tr>
+        `;
+    }
+    result += '</table></div>';
+    return result;
+}
+
+// [생성형 AI 활용]
+module.exports = {
+    html(menu, body) {
+        return `
+            <!DOCTYPE html>
+            <html lang="ko">
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <title>소비 통계 가계부</title>
+                <style>
+                    :root {
+                        --primary: #059669;
+                        --primary-dark: #047857;
+                        --primary-soft: #d1fae5;
+                        --danger: #dc2626;
+                        --bg: #f1f5f4;
+                        --text: #1f2937;
+                        --muted: #6b7280;
+                        --line: #e5e7eb;
+                    }
+                    * {
+                        box-sizing: border-box;
+                    }
+                    body {
+                        margin: 0;
+                        font-family: -apple-system, "Segoe UI", "Malgun Gothic", Arial, sans-serif;
+                        background: var(--bg);
+                        color: var(--text);
+                        line-height: 1.5;
+                    }
+                    .wrap {
+                        width: 960px;
+                        max-width: 100%;
+                        margin: 32px auto;
+                        padding: 0 16px;
+                    }
+                    .header {
+                        background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+                        color: white;
+                        padding: 24px 32px;
+                        border-radius: 16px;
+                        box-shadow: 0 4px 14px rgba(5, 150, 105, 0.25);
+                        margin-bottom: 20px;
+                    }
+                    .header h1 {
+                        margin: 0;
+                        font-size: 26px;
+                    }
+                    .header p {
+                        margin: 4px 0 0;
+                        font-size: 14px;
+                        opacity: 0.85;
+                    }
+                    .header a {
+                        color: white;
+                        text-decoration: none;
+                    }
+                    .content {
+                        display: grid;
+                        grid-template-columns: 200px 1fr;
+                        gap: 20px;
+                        align-items: start;
+                    }
+                    .menu, .body {
+                        background: white;
+                        border-radius: 16px;
+                        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+                    }
+                    .menu {
+                        padding: 12px;
+                    }
+                    .menu a {
+                        display: block;
+                        padding: 10px 14px;
+                        margin-bottom: 4px;
+                        border-radius: 10px;
+                        color: var(--text);
+                        font-weight: 600;
+                    }
+                    .menu a:hover {
+                        background: var(--primary-soft);
+                        color: var(--primary-dark);
+                        text-decoration: none;
+                    }
+                    .menu hr {
+                        border: none;
+                        border-top: 1px solid var(--line);
+                        margin: 10px 4px;
+                    }
+                    .body {
+                        padding: 28px;
+                        min-width: 0;
+                    }
+                    .body h2 {
+                        margin: 0 0 18px;
+                        font-size: 22px;
+                    }
+                    .body h3 {
+                        margin: 28px 0 10px;
+                        font-size: 17px;
+                    }
+                    a {
+                        color: var(--primary-dark);
+                        text-decoration: none;
+                    }
+                    a:hover {
+                        text-decoration: underline;
+                    }
+                    .table-wrap {
+                        overflow-x: auto;
+                    }
+                    table {
+                        width: 100%;
+                        border-collapse: collapse;
+                    }
+                    th {
+                        text-align: left;
+                        font-size: 13px;
+                        color: var(--muted);
+                        background: #f9fafb;
+                    }
+                    th, td {
+                        padding: 10px 12px;
+                        border-bottom: 1px solid var(--line);
+                        white-space: nowrap;
+                    }
+                    td:last-child {
+                        white-space: normal;
+                    }
+                    tr:hover td {
+                        background: #f9fafb;
+                    }
+                    .num {
+                        text-align: right;
+                        font-variant-numeric: tabular-nums;
+                    }
+                    td.num {
+                        font-weight: 700;
+                    }
+                    .badge {
+                        display: inline-block;
+                        padding: 2px 10px;
+                        border-radius: 999px;
+                        background: var(--primary-soft);
+                        color: var(--primary-dark);
+                        font-size: 13px;
+                        font-weight: 600;
+                    }
+                    .badge.pay {
+                        background: #e0e7ff;
+                        color: #3730a3;
+                    }
+                    .empty {
+                        color: var(--muted);
+                        padding: 24px 0;
+                    }
+                    form label {
+                        display: block;
+                        margin-bottom: 14px;
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: var(--muted);
+                    }
+                    form input[type=text], form input[type=number], form input[type=date], form select {
+                        display: block;
+                        width: 100%;
+                        max-width: 420px;
+                        margin-top: 6px;
+                        padding: 10px 12px;
+                        border: 1px solid #d1d5db;
+                        border-radius: 10px;
+                        font-size: 15px;
+                        font-family: inherit;
+                        color: var(--text);
+                        background: white;
+                    }
+                    form input:focus, form select:focus {
+                        outline: none;
+                        border-color: var(--primary);
+                        box-shadow: 0 0 0 3px var(--primary-soft);
+                    }
+                    .row {
+                        display: flex;
+                        gap: 8px;
+                        align-items: center;
+                        flex-wrap: wrap;
+                    }
+                    .row input {
+                        flex: 1 1 150px;
+                        width: auto !important;
+                        min-width: 0;
+                        max-width: 200px !important;
+                    }
+                    button {
+                        padding: 10px 22px;
+                        border: none;
+                        border-radius: 10px;
+                        background: var(--primary);
+                        color: white;
+                        font-size: 15px;
+                        font-weight: 700;
+                        cursor: pointer;
+                    }
+                    button:hover {
+                        background: var(--primary-dark);
+                    }
+                    button.danger {
+                        background: var(--danger);
+                    }
+                    button.danger:hover {
+                        background: #b91c1c;
+                    }
+                    .filter {
+                        background: #f9fafb;
+                        border: 1px solid var(--line);
+                        border-radius: 12px;
+                        padding: 18px 20px 20px;
+                        margin-bottom: 22px;
+                        display: grid;
+                        grid-template-columns: 1fr 1fr;
+                        column-gap: 20px;
+                    }
+                    .filter label {
+                        margin-bottom: 8px;
+                    }
+                    .filter input[type=text], .filter input[type=number], .filter select {
+                        max-width: none;
+                    }
+                    .filter label.wide {
+                        grid-column: 1 / -1;
+                    }
+                    .filter button {
+                        grid-column: 1 / -1;
+                        justify-self: start;
+                        margin-top: 6px;
+                    }
+                    .cards {
+                        display: grid;
+                        grid-template-columns: repeat(3, 1fr);
+                        gap: 12px;
+                        margin-bottom: 8px;
+                    }
+                    .card {
+                        background: var(--primary-soft);
+                        border-radius: 12px;
+                        padding: 14px 16px;
+                    }
+                    .card span {
+                        display: block;
+                        font-size: 13px;
+                        color: var(--primary-dark);
+                    }
+                    .card strong {
+                        font-size: 22px;
+                        color: var(--primary-dark);
+                    }
+                    .bar {
+                        height: 10px;
+                        min-width: 4px;
+                        border-radius: 999px;
+                        background: var(--primary);
+                    }
+                    .bar-cell {
+                        width: 35%;
+                    }
+                    .detail p {
+                        margin: 0;
+                        padding: 12px 0;
+                        border-bottom: 1px solid var(--line);
+                    }
+                    .detail span {
+                        display: inline-block;
+                        width: 90px;
+                        color: var(--muted);
+                        font-size: 14px;
+                    }
+                    .notice {
+                        padding: 14px 16px;
+                        border-radius: 10px;
+                        background: #fef2f2;
+                        color: #991b1b;
+                        margin-bottom: 18px;
+                    }
+                    @media (max-width: 760px) {
+                        .wrap {
+                            margin: 16px auto;
+                        }
+                        .header {
+                            padding: 18px 20px;
+                        }
+                        .content {
+                            grid-template-columns: 1fr;
+                        }
+                        .menu {
+                            display: flex;
+                            flex-wrap: wrap;
+                            gap: 4px;
+                        }
+                        .menu hr {
+                            display: none;
+                        }
+                        .body {
+                            padding: 18px;
+                        }
+                        .cards {
+                            grid-template-columns: 1fr;
+                        }
+                        .filter {
+                            grid-template-columns: 1fr;
+                        }
+                    }
+                </style>
+            </head>
+            <body>
+                <div class="wrap">
+                    <div class="header">
+                        <h1><a href="/">소비 통계 가계부</a></h1>
+                        <p>용돈 지출을 카테고리·결제수단과 함께 기록하고 통계로 확인해요</p>
+                    </div>
+                    <div class="content">
+                        <div class="menu">
+                            ${menu}
+                        </div>
+                        <div class="body">
+                            ${body}
+                        </div>
+                    </div>
+                </div>
+            </body>
+            </html>
+        `;
+    },
+    menu(id) {
+        let result = '<a href="/">지출 목록</a>';
+        result += '<a href="/create">지출 등록</a>';
+        result += '<a href="/search">조건별 조회</a>';
+        result += '<a href="/stats">소비 통계</a>';
+        if (id) {
+            result += '<hr>';
+            result += `<a href="/update/${id}">이 지출 수정</a>`;
+            result += `<a href="/delete/${id}">이 지출 삭제</a>`;
+        }
+        return result;
+    },
+    // [생성형 AI 활용]
+    list(expenses) {
+        return `
+            <h2>지출 목록</h2>
+            ${makeList(expenses)}
+        `;
+    },
+    create(categories, payments) {
+        return `
+            <h2>지출 등록</h2>
+            <form action="/create" method="post">
+                <label>날짜<input type="date" name="spent_date"></label>
+                <label>금액(원)<input type="number" name="amount" placeholder="예: 4500"></label>
+                <label>메모<input type="text" name="memo" placeholder="무엇에 썼나요? (선택)"></label>
+                <label>카테고리<select name="category_no">${makeOptions(categories, null, null)}</select></label>
+                <label>결제수단<select name="payment_no">${makeOptions(payments, null, null)}</select></label>
+                <button type="submit">저장</button>
+            </form>
+        `;
+    },
+    update(expense, categories, payments) {
+        return `
+            <h2>지출 수정</h2>
+            <form action="/update" method="post">
+                <input type="hidden" name="id" value="${expense.id}">
+                <label>날짜<input type="date" name="spent_date" value="${expense.spent_date}"></label>
+                <label>금액(원)<input type="number" name="amount" value="${expense.amount}"></label>
+                <label>메모<input type="text" name="memo" value="${expense.memo ?? ''}"></label>
+                <label>카테고리<select name="category_no">${makeOptions(categories, expense.category_no, null)}</select></label>
+                <label>결제수단<select name="payment_no">${makeOptions(payments, expense.payment_no, null)}</select></label>
+                <button type="submit">수정</button>
+            </form>
+        `;
+    },
+    delete(expense) {
+        return `
+            <h2>지출 삭제</h2>
+            <p class="notice">${expense.spent_date} ${expense.category} ${expense.amount}원 지출을 삭제하시겠습니까? 삭제하면 되돌릴 수 없습니다.</p>
+            <form action="/delete" method="post">
+                <input type="hidden" name="id" value="${expense.id}">
+                <button type="submit" class="danger">삭제</button>
+            </form>
+        `;
+    },
+    read(expense) {
+        return `
+            <h2>${expense.spent_date} 지출</h2>
+            <div class="detail">
+                <p><span>카테고리</span><span class="badge">${expense.category}</span></p>
+                <p><span>결제수단</span><span class="badge pay">${expense.payment}</span></p>
+                <p><span>금액</span><strong>${expense.amount}원</strong></p>
+                <p><span>메모</span>${expense.memo ?? ''}</p>
+            </div>
+        `;
+    },
+    // [생성형 AI 활용]
+    search(categories, payments, expenses, q) {
+        return `
+            <h2>조건별 조회</h2>
+            <form action="/search" method="get" class="filter">
+                <label>카테고리<select name="category_no">${makeOptions(categories, q.category_no, '전체')}</select></label>
+                <label>결제수단<select name="payment_no">${makeOptions(payments, q.payment_no, '전체')}</select></label>
+                <label class="wide">기간
+                    <div class="row"><input type="date" name="start" value="${q.start}"> ~ <input type="date" name="end" value="${q.end}"></div>
+                </label>
+                <label>메모에 들어간 글자<input type="text" name="memo" value="${q.memo}" placeholder="예: 버스"></label>
+                <button type="submit">조회</button>
+            </form>
+            ${makeList(expenses)}
+        `;
+    },
+    // [생성형 AI 활용]
+    stats(payments, byCategory, byPayment, q) {
+        // 카드 3개: 기간 안의 전체 합계, 횟수, 가장 많이 쓴 결제수단
+        let totalAmount = 0;
+        let totalCount = 0;
+        for (let i = 0; i < byPayment.length; i++) {
+            totalAmount += Number(byPayment[i].total);
+            totalCount += Number(byPayment[i].cnt);
+        }
+        const topPayment = byPayment.length > 0 ? byPayment[0].name : '-';
+        // 카테고리별 합계를 막대로 보여주기 위해 가장 큰 합계(맨 위 행)를 기준으로 비율 계산
+        let categoryRows = '';
+        for (let i = 0; i < byCategory.length; i++) {
+            const rate = Number(byCategory[i].total) / Number(byCategory[0].total) * 100;
+            categoryRows += `<tr>
+                <td><span class="badge">${byCategory[i].name}</span></td>
+                <td class="num">${byCategory[i].cnt}회</td>
+                <td class="num">${byCategory[i].total}원</td>
+                <td class="num">${byCategory[i].average}원</td>
+                <td class="bar-cell"><div class="bar" style="width: ${rate}%"></div></td>
+            </tr>`;
+        }
+        if (byCategory.length === 0) {
+            categoryRows = '<tr><td colspan="5" class="empty">조건에 맞는 지출이 없습니다.</td></tr>';
+        }
+        let paymentRows = '';
+        for (let i = 0; i < byPayment.length; i++) {
+            paymentRows += `<tr>
+                <td><span class="badge pay">${byPayment[i].name}</span></td>
+                <td class="num">${byPayment[i].cnt}회</td>
+                <td class="num">${byPayment[i].total}원</td>
+            </tr>`;
+        }
+        return `
+            <h2>소비 통계</h2>
+            <form action="/stats" method="get" class="filter">
+                <label class="wide">기간
+                    <div class="row"><input type="date" name="start" value="${q.start}"> ~ <input type="date" name="end" value="${q.end}"></div>
+                </label>
+                <label>결제수단<select name="payment_no">${makeOptions(payments, q.payment_no, '전체')}</select></label>
+                <label>합계가 이 금액(원) 이상인 카테고리만<input type="number" name="min" value="${q.min}" placeholder="예: 10000"></label>
+                <button type="submit">조회</button>
+            </form>
+            <div class="cards">
+                <div class="card"><span>총 지출 (기간 기준)</span><strong>${totalAmount}원</strong></div>
+                <div class="card"><span>지출 횟수</span><strong>${totalCount}회</strong></div>
+                <div class="card"><span>가장 많이 쓴 결제수단</span><strong>${topPayment}</strong></div>
+            </div>
+            <h3>카테고리별</h3>
+            <div class="table-wrap"><table>
+                <tr><th>카테고리</th><th class="num">횟수</th><th class="num">합계</th><th class="num">평균</th><th></th></tr>
+                ${categoryRows}
+            </table></div>
+            <h3>결제수단별 (기간만 적용)</h3>
+            <div class="table-wrap"><table>
+                <tr><th>결제수단</th><th class="num">횟수</th><th class="num">합계</th></tr>
+                ${paymentRows}
+            </table></div>
+        `;
+    }
+};
