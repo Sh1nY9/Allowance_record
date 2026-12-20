@@ -32,7 +32,7 @@ node bench/run.js               # 실험 실행, 결과를 bench/results.md 에 
 scripts/demo-revoke.sh          # 6회 GRANT → SHOW GRANTS → REVOKE 시연
 ```
 
-보고서 PDF(앱을 3000 번 포트에 띄운 상태에서):
+제출한 보고서는 `report/보고서.pdf` 이다. 다시 만들려면(앱을 3000 번 포트에 띄운 상태에서):
 
 ```bash
 node report/build.js all <출력 폴더>   # 화면 캡처 → report/보고서.md → <출력 폴더>/보고서.pdf
@@ -95,6 +95,6 @@ db/sample/                      화면 · 보고서용 표본(2026년 10~11월),
 bench/                          인덱스 실험 (schema · fill · run.js · results.md)
 test/                           node:test 시험
 scripts/                        db.sh(DB 만들기) · run.sh(앱 실행) · demo-revoke.sh(권한 시연)
-report/                         보고서 원고와 PDF 만들기
+report/                         보고서 원고, 제출한 PDF, PDF 만들기
 compose.yaml                    MySQL 컨테이너
 ```
