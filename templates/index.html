@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DAA · 용돈 가계부 DB 분석</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+  <header>
+    <h1>DAA <span>Database Auto Analyze</span></h1>
+    <p class="source">데이터 {{ source }}</p>
+  </header>
+
+  <form class="card" method="post" action="{{ url_for('analyze') }}" id="run-form" autocomplete="off">
+    <label for="api_key">Claude API 키</label>
+    <input type="password" id="api_key" name="api_key" placeholder="sk-ant-..." autocomplete="off" spellcheck="false">
+    <p class="hint">이번 분석에만 쓰고 저장하지 않습니다. 모델 {{ model }}</p>
+    <label class="check"><input type="checkbox" name="mock" id="mock" {% if mock %}checked{% endif %}> API 없이 SQL 만 실행</label>
+    <button type="submit" id="run">분석 실행</button>
+  </form>
+
+  {% if error %}
+  <p class="error">{{ error }}</p>
+  {% endif %}
+
+  {% if results %}
+  <section class="card meta">
+    <dl>
+      <div><dt>만든 시각</dt><dd>{{ made_at }}</dd></div>
+      <div><dt>데이터베이스</dt><dd>{{ engine }}</dd></div>
+      {% if api %}
+      <div><dt>응답한 모델</dt><dd>{{ api.model }}{% if api.fallback_used %} (대체 모델){% endif %}</dd></div>
+      <div><dt>API 호출</dt><dd>1번 · {{ '{:,.0f}'.format(api.ms) }} ms</dd></div>
+      <div><dt>토큰</dt><dd>입력 {{ '{:,}'.format(api.input_tokens) }} · 출력 {{ '{:,}'.format(api.output_tokens) }}</dd></div>
+      {% else %}
+      <div><dt>API 호출</dt><dd>0번 (mock)</dd></div>
+      {% endif %}
+    </dl>
+    <a class="button" download="{{ report_name }}" href="data:text/markdown;charset=utf-8;base64,{{ report_b64 }}">레포트 내려받기 (.md)</a>
+  </section>
+
+  <section class="card report">
+    {{ body_html | safe }}
+  </section>
+
+  <section class="card">
+    <h2>단계별 실행 시간</h2>
+    <table>
+      <thead><tr><th>단계</th><th>내용</th><th>쓰인 SQL</th><th class="num">행 수</th><th class="num">시간(ms)</th></tr></thead>
+      <tbody>
+      {% for r in results %}
+        <tr><td>{{ r.step.no }}</td><td>{{ r.step.title }}</td><td>{{ r.step.features }}</td><td class="num">{{ r.rows | length }}</td><td class="num">{{ '%.2f' | format(r.ms) }}</td></tr>
+      {% endfor %}
+      </tbody>
+      <tfoot><tr><td>합계</td><td></td><td></td><td class="num">{{ total_rows }}</td><td class="num">{{ '%.2f' | format(total_ms) }}</td></tr></tfoot>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>원본 결과 표</h2>
+    {% for r in results %}
+    <details>
+      <summary>{{ r.step.no }}단계: {{ r.step.title }} <span>{{ r.rows | length }}행</span></summary>
+      <table>
+        <thead><tr>{% for c in r.columns %}<th{% if r.rows and r.rows[0][loop.index0] is number %} class="num"{% endif %}>{{ c }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for row in r.rows %}
+          <tr>{% for v in row %}<td{% if v is number %} class="num"{% endif %}>{{ v | cell }}</td>{% endfor %}</tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </details>
+    {% endfor %}
+  </section>
+  {% endif %}
+</main>
+<script>
+  document.getElementById('run-form').addEventListener('submit', function () {
+    var b = document.getElementById('run');
+    b.disabled = true;
+    b.textContent = document.getElementById('mock').checked ? 'SQL 실행 중…' : '분석 중… (1분쯤 걸립니다)';
+  });
+</script>
+</body>
+</html>

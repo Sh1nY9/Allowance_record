@@ -1,0 +1,21 @@
+# DAA 전용 MySQL. 이 컴퓨터 안(127.0.0.1:3307)에서만 접속된다.
+# 처음 띄우기와 데이터 넣기는 ./setup_mysql.sh 가 한다.
+name: daa
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: daa-mysql
+    # 호스트 네트워크: 분석기 접속이 127.0.0.1 에서 오므로 'analyzer'@'127.0.0.1' 계정과 맞는다.
+    # (포트만 내보내면 접속이 도커 내부 주소에서 온 것으로 보여 계정과 맞지 않는다.)
+    network_mode: host
+    command:
+      - --port=3307
+      - --bind-address=127.0.0.1
+      - --mysqlx=OFF
+      - --character-set-server=utf8mb4
+    env_file: .secrets/root.env
+    volumes:
+      - daa-mysql-data:/var/lib/mysql
+
+volumes:
+  daa-mysql-data:
