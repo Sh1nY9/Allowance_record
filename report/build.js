@@ -3,7 +3,6 @@
 //   node report/build.js pdf <출력 폴더>     <출력 폴더>/shots 의 그림을 넣어 보고서.html, 보고서.pdf 를 만든다
 //   node report/build.js all <출력 폴더>
 // 캡처 가운데 넷은 폼을 보내지만 DB 를 바꾸지 않는다(거부되거나, 같은 값을 다시 저장하거나, ROLLBACK 된다).
-// 이름·학번: REPORT_STUDENT_ID, REPORT_NAME 환경 변수가 있으면 출력 HTML·PDF 의 [학번] [이름] 자리에 넣는다.
 const fs = require('node:fs');
 const path = require('node:path');
 const url = require('node:url');
@@ -14,37 +13,16 @@ const APP = process.env.APP_URL || 'http://127.0.0.1:3000';
 const WIDTH = 1100;
 
 // [파일 이름, 경로, { selector, maxHeight, until, action, width, css }]
+// 이름 앞의 번호는 보고서에 실리는 순서다.
 const shots = [
-    ['01-list', '/', { maxHeight: 900 }],
-    ['03-stats-november', '/stats?start=2026-11-01&end=2026-11-30', { selector: '.body', until: ['.body h3', 1] }],
-    ['04-monthly', '/monthly', { selector: '.body' }],
+    ['01-list', '/', { maxHeight: 820 }],
+    ['02-stats-week', '/stats?view=week', { selector: '.body' }],
+    ['03-stats-month', '/stats?view=month', { selector: '.body' }],
+    ['04-stats-weekday', '/stats?view=weekday', { selector: '.body' }],
     ['05-budget', '/budget?month=2026-11', { selector: '.body', until: ['.body h3', 1] }],
-    // 문구·학용품 칸만 -1000 으로 바꿔 저장: 그 줄은 SAVEPOINT 로 되돌아가고 나머지는 같은 값이 다시 저장된다
-    ['06-budget-savepoint', '/budget?month=2026-11', {
-        selector: '.body',
-        until: ['.body h3', 1],
-        action: `(() => {
-            const input = document.querySelector('input[name=amount_3]');
-            input.value = '-1000';
-            input.form.submit();
-        })()`
-    }],
-    // 10월 예산을 9월 것으로 바꾸려 한다: 10월 예산 다섯 줄을 DELETE 한 뒤 9월 예산을 INSERT 하는데
-    // 9월 예산이 없어 0행 → 업무 규칙 위반으로 ROLLBACK, 지웠던 10월 예산이 되살아난다
-    ['07-budget-copy-rollback', '/budget?month=2026-10', {
-        selector: '.body',
-        action: `document.querySelector('form[action="/budget/copy"]').submit()`
-    }],
-    ['07-budget-after-rollback', '/budget?month=2026-10', { selector: '.body table' }],
-    ['08-insights-1', '/insights?month=2026-11', { selector: 'section.insight:nth-of-type(1)' }],
-    ['08-insights-2', '/insights?month=2026-11', { selector: 'section.insight:nth-of-type(2)' }],
-    ['08-insights-3', '/insights?month=2026-11', { selector: 'section.insight:nth-of-type(3)' }],
-    ['08-insights-4', '/insights?month=2026-11', { selector: 'section.insight:nth-of-type(4)' }],
-    ['08-insights-5', '/insights?month=2026-11', { selector: 'section.insight:nth-of-type(5)' }],
-    ['08-insights-6', '/insights?month=2026-11', { selector: 'section.insight:nth-of-type(6)' }],
-    ['09-category', '/category', { selector: '.body', until: ['.body h3', 2] }],
-    // 지출이 있는 식비 삭제 → 외래키 RESTRICT 로 거부
-    ['10-category-restrict', '/category', {
+    ['06-category', '/category', { selector: '.body' }],
+    // 지출이 있는 식비 삭제: 화면의 단추는 꺼져 있지만 요청이 직접 들어오면 외래키 RESTRICT 가 거부한다
+    ['07-category-restrict', '/category', {
         selector: '.body',
         action: `(() => {
             for (const form of document.querySelectorAll('form[action="/category/delete"]')) {
@@ -54,7 +32,7 @@ const shots = [
         })()`
     }],
     // 내일 날짜로 등록 → 트리거가 거부 (한국 시간 기준 내일)
-    ['11-future-date', '/create', {
+    ['08-future-date', '/create', {
         selector: '.body',
         action: `(() => {
             const f = document.querySelector('form[action="/create"]');
@@ -64,13 +42,30 @@ const shots = [
             f.submit();
         })()`
     }],
-    ['12-schema-1', '/schema', { selector: 'section.schema-part:nth-of-type(1)' }],
-    // 제약 조건 표는 열이 일곱이라 앱에서는 옆으로 넘겨 본다. 그림에서 잘리지 않도록 이 한 장만 화면을 넓혀 찍는다
-    ['12-schema-3', '/schema', {
-        selector: 'section.schema-part:nth-of-type(3)', width: 1400, css: '.wrap { width: 1340px; }'
+    ['09-insights-1', '/insights?month=2026-11', { selector: 'section.insight:nth-of-type(1)' }],
+    ['09-insights-2', '/insights?month=2026-11', { selector: 'section.insight:nth-of-type(2)' }],
+    ['09-insights-3', '/insights?month=2026-11', { selector: 'section.insight:nth-of-type(3)' }],
+    ['09-insights-4', '/insights?month=2026-11', { selector: 'section.insight:nth-of-type(4)' }],
+    ['09-insights-5', '/insights?month=2026-11', { selector: 'section.insight:nth-of-type(5)' }],
+    ['09-insights-6', '/insights?month=2026-11', { selector: 'section.insight:nth-of-type(6)' }],
+    ['10-stats-november', '/stats?start=2026-11-01&end=2026-11-30', { selector: '.body', until: ['.body h3', 1] }],
+    // 10월 예산을 9월 것으로 바꾸려 한다: 10월 예산 다섯 줄을 DELETE 한 뒤 9월 예산을 INSERT 하는데
+    // 9월 예산이 없어 0행 → 업무 규칙 위반으로 ROLLBACK, 지웠던 10월 예산이 되살아난다
+    ['11-budget-copy-rollback', '/budget?month=2026-10', {
+        selector: '.body',
+        action: `document.querySelector('form[action="/budget/copy"]').submit()`
     }],
-    ['12-schema-4', '/schema', { selector: 'section.schema-part:nth-of-type(4)' }],
-    ['12-schema-7', '/schema', { selector: 'section.schema-part:nth-of-type(7)' }]
+    ['12-budget-after-rollback', '/budget?month=2026-10', { selector: '.body .table-wrap' }],
+    // 문구·학용품 칸만 -1000 으로 바꿔 저장: 그 줄은 SAVEPOINT 로 되돌아가고 나머지는 같은 값이 다시 저장된다
+    ['13-budget-savepoint', '/budget?month=2026-11', {
+        selector: '.body',
+        until: ['.body h3', 1],
+        action: `(() => {
+            const input = document.querySelector('input[name=amount_3]');
+            input.value = '-1000';
+            input.form.submit();
+        })()`
+    }]
 ];
 
 async function takeShots(out) {
@@ -111,16 +106,9 @@ async function takeShots(out) {
     }
 }
 
-// 보고서.md 에는 [학번] [이름] 자리표시만 둔다. 실제 값은 환경 변수로 받아 레포 밖 출력 폴더의 HTML·PDF 에만 넣는다.
-function fillIdentity(text) {
-    if (process.env.REPORT_STUDENT_ID) text = text.split('[학번]').join(process.env.REPORT_STUDENT_ID);
-    if (process.env.REPORT_NAME) text = text.split('[이름]').join(process.env.REPORT_NAME);
-    return text;
-}
-
 async function buildPdf(out) {
     const md = new MarkdownIt({ html: true });
-    const text = fillIdentity(fs.readFileSync(path.join(__dirname, '보고서.md'), 'utf8'));
+    const text = fs.readFileSync(path.join(__dirname, '보고서.md'), 'utf8');
     const css = fs.readFileSync(path.join(__dirname, 'style.css'), 'utf8');
     const html = `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>Allowance Record 보고서</title>

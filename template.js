@@ -359,7 +359,8 @@ module.exports = {
                     button.danger.ghost:hover {
                         background: var(--danger-soft);
                     }
-                    button:disabled, button:disabled:hover {
+                    button:disabled, button:disabled:hover,
+                    button.ghost:disabled, button.danger:disabled, button.danger.ghost:disabled, button.danger.ghost:disabled:hover {
                         background: #f3f4f6;
                         border-color: var(--line);
                         color: #9ca3af;
@@ -388,6 +389,9 @@ module.exports = {
                         width: auto;
                         max-width: 200px;
                         margin-top: 0;
+                    }
+                    .body > form.inline {
+                        margin-bottom: 24px;
                     }
                     .filter {
                         display: grid;
@@ -561,8 +565,10 @@ module.exports = {
                         padding: 0 12px;
                     }
                     .items .usage {
+                        width: 9.5em;
                         color: var(--muted);
                         font-size: 12.5px;
+                        text-align: right;
                         white-space: nowrap;
                     }
                     .arrow {

@@ -15,9 +15,9 @@ body {
     margin: 0;
 }
 
-/* 표지 */
+/* 표지: 제목과 부제를 쪽의 세로 가운데에 (A4 297mm - 위아래 여백 38mm = 259mm) */
 .cover {
-    height: 240mm;
+    height: 255mm;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -34,13 +34,7 @@ body {
 
 .cover .subtitle {
     font-size: 15pt;
-    margin: 0 0 22mm;
-    color: #334155;
-}
-
-.cover .meta {
-    font-size: 11pt;
-    line-height: 2;
+    margin: 0;
     color: #334155;
 }
 
