@@ -5,6 +5,8 @@
 #   scripts/db.sh setup <db> <v1|all> [--sample]
 #       <db> 를 지우고 새로 만든 뒤 db/v1 을 넣는다. all 이면 db/v2 의 마이그레이션을 번호순으로 더 넣는다.
 #       --sample 이면 db/sample/sample.sql(화면·보고서용 표본)도 넣는다.
+#       all 이면 앱 계정 둘(daa_app, daa_reader)의 비밀번호를 .secrets/app.env 의 값으로 맞춘다
+#       (처음이면 무작위로 만든다).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -35,6 +37,30 @@ ensure_server() {
   die "MySQL 이 준비되지 않았다"
 }
 
+# MySQL 8 의 기본 인증(caching_sha2_password)은 TLS 없이 접속하면 서버의 RSA 공개키로 비밀번호를
+# 암호화해 보낸다. 그 키를 접속 중에 받지 않도록 서버의 공개키 파일을 미리 꺼내 둔다(앱이 읽는다).
+save_public_key() {
+  local tmp="$SECRETS/.mysql_public_key.$$"
+  docker exec "$CONTAINER" cat /var/lib/mysql/public_key.pem > "$tmp"
+  mv -f "$tmp" "$SECRETS/mysql_public_key.pem"
+}
+
+# 앱 계정 비밀번호 파일. 시험 파일들이 동시에 부를 수 있으므로 임시 파일에 다 쓴 뒤
+# ln 으로 한 번에 놓는다(이미 있으면 ln 이 실패하고 먼저 만든 파일이 남는다).
+ensure_app_env() {
+  umask 077
+  if [ ! -f "$SECRETS/app.env" ]; then
+    local tmp="$SECRETS/.app.env.$$"
+    { echo 'DB_USER=daa_app'
+      printf 'DB_PASSWORD=%s\n' "$(new_password)"
+      echo 'READER_USER=daa_reader'
+      printf 'READER_PASSWORD=%s\n' "$(new_password)"
+    } > "$tmp"
+    ln "$tmp" "$SECRETS/app.env" 2>/dev/null || true
+    rm -f "$tmp"
+  fi
+}
+
 # 지워도 되는 DB 이름만 받는다: allowance_ 로 시작하는 것. (allowance, mysql, sys 같은 이름은 거부)
 check_name() {
   [[ "$1" =~ ^allowance_[a-z0-9_]+$ ]] || die "DB 이름은 allowance_ 로 시작하는 소문자·숫자·밑줄만: $1"
@@ -46,6 +72,8 @@ cmd_setup() {
   [[ "$stage" == v1 || "$stage" == all ]] || die "단계는 v1 또는 all: $stage"
   [[ -z "$sample" || "$sample" == --sample ]] || die "알 수 없는 인자: $sample"
   ensure_server
+  save_public_key
+  if [ "$stage" = all ]; then ensure_app_env; fi
   {
     # 시험 파일들이 동시에 setup 을 부르므로 한 번에 하나씩 돌게 잠근다(세션이 끝나면 풀린다).
     echo "DO GET_LOCK('allowance_setup', 120);"
@@ -58,6 +86,12 @@ cmd_setup() {
         [ -e "$f" ] || continue
         sed "s/@DB@/$db/g" "$f"
       done
+    fi
+    if [ "$stage" = all ]; then
+      # 비밀번호는 이 stdin 으로만 전달한다(명령줄·화면에 나오지 않는다).
+      ( set -a; . "$SECRETS/app.env"; set +a
+        printf "ALTER USER 'daa_app'@'127.0.0.1' IDENTIFIED BY '%s' ACCOUNT UNLOCK;\n" "$DB_PASSWORD"
+        printf "ALTER USER 'daa_reader'@'127.0.0.1' IDENTIFIED BY '%s' ACCOUNT UNLOCK;\n" "$READER_PASSWORD" )
     fi
     if [ -n "$sample" ]; then cat db/sample/sample.sql; fi
     echo "DO RELEASE_LOCK('allowance_setup');"

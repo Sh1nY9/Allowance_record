@@ -44,9 +44,12 @@ function appEnv() {
     return { DB_USER: e.DB_USER, DB_PASSWORD: e.DB_PASSWORD, READER_USER: e.READER_USER, READER_PASSWORD: e.READER_PASSWORD };
 }
 
+const PUBLIC_KEY_FILE = path.join(ROOT, '.secrets/mysql_public_key.pem');
+
 function connect(db, creds) {
     return mysql.createConnection({
-        host: '127.0.0.1', port: 3307, database: db, dateStrings: true, ...creds
+        host: '127.0.0.1', port: 3307, database: db, dateStrings: true,
+        serverPublicKey: fs.readFileSync(PUBLIC_KEY_FILE, 'utf8'), ...creds
     });
 }
 
@@ -72,7 +75,7 @@ async function startApp(db, port, opts = {}) {
         const r = rootCreds();
         creds = { DB_USER: r.user, DB_PASSWORD: r.password, READER_USER: r.user, READER_PASSWORD: r.password };
     }
-    const env = { ...process.env, ...creds, DB_NAME: db, PORT: String(port) };
+    const env = { ...process.env, ...creds, DB_NAME: db, PORT: String(port), DB_PUBLIC_KEY_FILE: PUBLIC_KEY_FILE };
     const child = spawn(process.execPath, ['main.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let log = '';
     child.stdout.on('data', (d) => { log += d; });

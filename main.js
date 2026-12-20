@@ -4,6 +4,11 @@ const port = process.env.PORT || 3000;
 const template = require('./template');
 const sanitizeHtml = require('sanitize-html');
 const mysql      = require('mysql2');
+const fs = require('fs');
+// [업그레이드] MySQL 8 의 기본 인증은 TLS 없이 접속하면 서버의 공개키로 비밀번호를 암호화해 보낸다.
+//   그 공개키를 접속 중에 받으면 중간에서 바꿔치기될 수 있으므로, 서버에서 꺼내 둔 파일을 쓴다
+//   (scripts/db.sh 가 .secrets/mysql_public_key.pem 으로 꺼내 둔다).
+const serverPublicKey = process.env.DB_PUBLIC_KEY_FILE ? fs.readFileSync(process.env.DB_PUBLIC_KEY_FILE, 'utf8') : undefined;
 // [업그레이드] 연결 풀 (발표 「더 해 보고 싶은 것」: 오래 쉬어도 끊기지 않도록)
 //   createConnection 은 연결 하나를 계속 쓰므로 DB 가 그 연결을 끊으면 다음 쿼리에서 서버가 멈췄다.
 //   createPool 은 연결 몇 개를 두고 빌려 쓰며, 끊긴 연결은 버리고 새로 만든다. query 쓰는 법은 같다.
@@ -20,6 +25,22 @@ const db = mysql.createPool({
   //   찍힌다. true로 두면 DB의 날짜를 문자열 그대로 받아 화면과 날짜 입력칸에 바로 쓴다.
   //   결과: 수정 화면의 날짜 입력칸에 2026-09-01이 그대로 채워진다.
   dateStrings : true,
+  serverPublicKey : serverPublicKey,
+  ssl : process.env.DB_SSL === '1' ? { rejectUnauthorized: false } : undefined
+});
+
+// [업그레이드] 6회 최소 권한: 읽기 전용 계정(daa_reader)의 풀
+//   분석 화면(/monthly, /insights, /schema)은 이 풀로만 질의한다. 코드에 실수가 있어도
+//   이 화면들은 데이터를 바꿀 수 없다(바꾸려 하면 DB 가 1142 로 거부한다).
+const reader = mysql.createPool({
+  connectionLimit : 3,
+  host     : process.env.DB_HOST || '127.0.0.1',
+  user     : process.env.READER_USER || process.env.DB_USER,
+  password : process.env.READER_PASSWORD || process.env.DB_PASSWORD,
+  database : process.env.DB_NAME || 'allowance_record',
+  port : Number(process.env.DB_PORT || 3307),
+  dateStrings : true,
+  serverPublicKey : serverPublicKey,
   ssl : process.env.DB_SSL === '1' ? { rejectUnauthorized: false } : undefined
 });
 
@@ -313,9 +334,9 @@ function pickMonth(pool, text, done) {
 // [업그레이드] 월별 통계 (발표 「더 해 보고 싶은 것」)
 //   위 표는 뷰 v_monthly, 아래 월 × 카테고리 표는 뷰 v_category_month(CROSS JOIN + LEFT JOIN)를 읽는다.
 app.get('/monthly', (req, res) => {
-    db.query('select month, cnt, total, average from v_monthly order by month desc', function (err, months) {
+    reader.query('select month, cnt, total, average from v_monthly order by month desc', function (err, months) {
         if (err) return dbError(res, err);
-        db.query('select month, category_no, category, total from v_category_month order by month desc, category_no',
+        reader.query('select month, category_no, category, total from v_category_month order by month desc, category_no',
             function (err, cells) {
                 if (err) return dbError(res, err);
                 res.send(template.html(menu(null), template.monthly(months, cells)));
@@ -573,19 +594,12 @@ function previousMonth(month) {
     return `${year}-${String(mon).padStart(2, '0')}-01`;
 }
 
-// 카드의 질의를 차례로 돌려 결과 행 배열들을 같은 순서로 돌려준다.
-function runInsights(pool, month, done) {
-    const prev = previousMonth(month);
-    const jobs = [];
-    for (let i = 0; i < insightCards.length; i++) {
-        for (let j = 0; j < insightCards[i].queries.length; j++) {
-            jobs.push(insightCards[i].queries[j]);
-        }
-    }
+// 질의 여러 개를 차례로 돌려 결과들을 같은 순서의 배열로 돌려준다. queries: [[sql, values], ...]
+function runAll(pool, queries, done) {
     const results = [];
     function step(k) {
-        if (k === jobs.length) { return done(null, results); }
-        pool.query(jobs[k].sql, jobs[k].values(month, prev), function (err, rows) {
+        if (k === queries.length) { return done(null, results); }
+        pool.query(queries[k][0], queries[k][1], function (err, rows) {
             if (err) return done(err);
             results.push(rows);
             step(k + 1);
@@ -594,12 +608,72 @@ function runInsights(pool, month, done) {
     step(0);
 }
 
+// 카드의 질의를 차례로 돌려 결과 행 배열들을 같은 순서로 돌려준다.
+function runInsights(pool, month, done) {
+    const prev = previousMonth(month);
+    const queries = [];
+    for (let i = 0; i < insightCards.length; i++) {
+        for (let j = 0; j < insightCards[i].queries.length; j++) {
+            const q = insightCards[i].queries[j];
+            queries.push([q.sql, q.values(month, prev)]);
+        }
+    }
+    runAll(pool, queries, done);
+}
+
 app.get('/insights', (req, res) => {
-    pickMonth(db, req.query.month, function (err, month) {
+    pickMonth(reader, req.query.month, function (err, month) {
         if (err) return dbError(res, err);
-        runInsights(db, month, function (err, results) {
+        runInsights(reader, month, function (err, results) {
             if (err) return dbError(res, err);
             res.send(template.html(menu(null), template.insights(month, insightCards, results)));
+        });
+    });
+});
+
+// [업그레이드] 5회 데이터 사전 + 6회 권한: DB 구조
+//   information_schema 로 DB 가 자기 구조를 보여 준다. 읽기 계정으로 질의하므로 맨 아래 SHOW GRANTS 는
+//   그 계정의 권한이다.
+const schemaQueries = [
+    [`select table_name, table_type from information_schema.tables
+      where table_schema = database() order by table_type, table_name`],
+    [`select c.table_name, c.column_name, c.column_type, c.is_nullable, c.column_default
+      from information_schema.columns c
+      join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name
+      where c.table_schema = database() and t.table_type = 'BASE TABLE'
+      order by c.table_name, c.ordinal_position`],
+    [`select tc.table_name, tc.constraint_name, tc.constraint_type,
+             group_concat(k.column_name order by k.ordinal_position) as columns,
+             max(k.referenced_table_name) as ref_table, rc.delete_rule, cc.check_clause
+      from information_schema.table_constraints tc
+      left join information_schema.key_column_usage k
+             on k.constraint_schema = tc.constraint_schema and k.table_name = tc.table_name
+            and k.constraint_name = tc.constraint_name
+      left join information_schema.referential_constraints rc
+             on rc.constraint_schema = tc.constraint_schema and rc.constraint_name = tc.constraint_name
+      left join information_schema.check_constraints cc
+             on cc.constraint_schema = tc.constraint_schema and cc.constraint_name = tc.constraint_name
+      where tc.table_schema = database()
+      group by tc.table_name, tc.constraint_name, tc.constraint_type, rc.delete_rule, cc.check_clause
+      order by tc.table_name, tc.constraint_type, tc.constraint_name`],
+    [`select table_name, index_name, seq_in_index, column_name, non_unique
+      from information_schema.statistics
+      where table_schema = database() order by table_name, index_name, seq_in_index`],
+    [`select table_name, view_definition from information_schema.views
+      where table_schema = database() order by table_name`],
+    ['show grants']
+];
+
+app.get('/schema', (req, res) => {
+    runAll(reader, schemaQueries, function (err, results) {
+        if (err) return dbError(res, err);
+        const baseTables = results[0].filter((t) => t.TABLE_TYPE === 'BASE TABLE').map((t) => t.TABLE_NAME);
+        // 표마다 SHOW CREATE TABLE (표 이름은 위 information_schema 결과에서만 온다)
+        const creates = baseTables.map((name) => ['show create table `' + name + '`']);
+        runAll(reader, creates, function (err, createResults) {
+            if (err) return dbError(res, err);
+            const createSql = createResults.map((rows) => rows[0]['Create Table']);
+            res.send(template.html(menu(null), template.schema(results, createSql)));
         });
     });
 });

@@ -385,6 +385,10 @@ module.exports = {
                         overflow-x: auto;
                         white-space: pre;
                     }
+                    pre.sql.wrap {
+                        white-space: pre-wrap;
+                        word-break: break-all;
+                    }
                     .muted {
                         color: var(--muted);
                     }
@@ -446,6 +450,7 @@ module.exports = {
         result += '<a href="/budget">예산</a>';
         result += '<a href="/insights">자동 분석</a>';
         result += '<a href="/category">카테고리 관리</a>';
+        result += '<a href="/schema">DB 구조</a>';
         if (id) {
             result += '<hr>';
             result += `<a href="/update/${id}">이 지출 수정</a>`;
@@ -738,6 +743,55 @@ module.exports = {
             html += '</section>';
         }
         return html;
+    },
+    // [업그레이드] 5회 데이터 사전 + 6회 권한
+    schema(results, createSql) {
+        const [tables, columns, constraints, indexes, views, grants] = results;
+        function table(headers, rows, keys) {
+            let html = '<div class="table-wrap"><table><tr>';
+            for (let i = 0; i < headers.length; i++) {
+                html += `<th>${headers[i]}</th>`;
+            }
+            html += '</tr>';
+            for (let r = 0; r < rows.length; r++) {
+                html += '<tr>';
+                for (let k = 0; k < keys.length; k++) {
+                    html += `<td>${escapeHtml(rows[r][keys[k]] ?? '')}</td>`;
+                }
+                html += '</tr>';
+            }
+            return html + '</table></div>';
+        }
+        let creates = '';
+        for (let i = 0; i < createSql.length; i++) {
+            creates += `<pre class="sql">${escapeHtml(createSql[i])}</pre>`;
+        }
+        let viewDefs = '';
+        for (let i = 0; i < views.length; i++) {
+            viewDefs += `<h4>${views[i].TABLE_NAME}</h4><pre class="sql wrap">${escapeHtml(views[i].VIEW_DEFINITION)}</pre>`;
+        }
+        let grantText = '';
+        for (let i = 0; i < grants.length; i++) {
+            grantText += Object.values(grants[i])[0] + ';\n';
+        }
+        return `
+            <h2>DB 구조</h2>
+            <h3>표와 뷰 (TABLES)</h3>
+            ${table(['이름', '종류'], tables, ['TABLE_NAME', 'TABLE_TYPE'])}
+            <h3>열 (COLUMNS)</h3>
+            ${table(['표', '열', '자료형', 'NULL', '기본값'], columns, ['TABLE_NAME', 'COLUMN_NAME', 'COLUMN_TYPE', 'IS_NULLABLE', 'COLUMN_DEFAULT'])}
+            <h3>제약 조건 (TABLE_CONSTRAINTS · KEY_COLUMN_USAGE · REFERENTIAL_CONSTRAINTS · CHECK_CONSTRAINTS)</h3>
+            ${table(['표', '이름', '종류', '열', '가리키는 표', '삭제 규칙', 'CHECK'], constraints,
+                ['TABLE_NAME', 'CONSTRAINT_NAME', 'CONSTRAINT_TYPE', 'columns', 'ref_table', 'DELETE_RULE', 'CHECK_CLAUSE'])}
+            <h3>인덱스 (STATISTICS)</h3>
+            ${table(['표', '인덱스', '순서', '열', '중복 허용'], indexes, ['TABLE_NAME', 'INDEX_NAME', 'SEQ_IN_INDEX', 'COLUMN_NAME', 'NON_UNIQUE'])}
+            <h3>뷰 정의 (VIEWS)</h3>
+            ${viewDefs}
+            <h3>SHOW CREATE TABLE</h3>
+            ${creates}
+            <h3>이 화면을 읽는 계정의 권한 (SHOW GRANTS)</h3>
+            <pre class="sql">${escapeHtml(grantText)}</pre>
+        `;
     },
     notice(message) {
         return `<p class="notice">${message}</p>`;

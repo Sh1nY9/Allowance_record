@@ -12,4 +12,5 @@ else
   unset MYSQL_ROOT_PASSWORD
 fi
 export DB_NAME="${DB_NAME:-allowance_record}"
+export DB_PUBLIC_KEY_FILE="$PWD/.secrets/mysql_public_key.pem"
 exec node main.js
